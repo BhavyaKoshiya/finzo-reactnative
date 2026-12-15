@@ -11,7 +11,7 @@ import { MarketingAdProvider } from '../ads/marketingAdProvider';
 import { SimulatedAdProvider } from '../ads/simulatedAdProvider';
 import { NoAdProvider } from '../ads/noAdProvider';
 import { AD_PROVIDER_TYPES, AD_STATES } from '../ads/adProviderTypes';
-import adDecisionEngine, { PROTECTED_FINANCIAL_SCREENS } from '../ads/adDecisionEngine';
+import adDecisionEngine from '../ads/adDecisionEngine';
 import { AD_PLACEMENTS } from '../ads/adPlacementConstants';
 import { rewardedAdSessionManager } from '../ads/rewardedAdSessionManager';
 import { marketingPlugin } from 'react-native-marketing-plugin';
@@ -184,20 +184,6 @@ describe('Phase 21 — Real Marketing Plugin Integration', () => {
   // ============================================================
   // 5. FINANCIAL WORKFLOW PROTECTION & PRIVACY FIREWALL
   // ============================================================
-  test('10. Financial workflows are 100% protected and reject ad display unconditionally', () => {
-    PROTECTED_FINANCIAL_SCREENS.forEach((screen) => {
-      const decision = adDecisionEngine.canShowAd({
-        placementId: 'test_banner',
-        screen,
-        isAdFree: false,
-        isOnline: true,
-      });
-
-      expect(decision.allowed).toBe(false);
-      expect(decision.reason).toBe('FINANCIAL_WORKFLOW');
-    });
-  });
-
   test('11. Zero financial parameters are passed across the provider boundary', async () => {
     const provider = new MarketingAdProvider();
 

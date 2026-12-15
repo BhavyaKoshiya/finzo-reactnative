@@ -11,7 +11,6 @@ import { AdProviderFactory } from '../adProviderFactory';
 import { NoAdProvider } from '../ads/noAdProvider';
 import { SimulatedAdProvider } from '../ads/simulatedAdProvider';
 import { ApprovedAdProvider } from '../ads/approvedAdProvider';
-import adDecisionEngine, { PROTECTED_FINANCIAL_SCREENS } from '../ads/adDecisionEngine';
 import { validateRealtimeConfig } from '../../config/realtimeConfigSchema';
 import { DEFAULT_REALTIME_CONFIG } from '../../config/realtimeConfigDefaults';
 import securePrivateStorageService from '../securePrivateStorageService';
@@ -93,21 +92,6 @@ describe('Phase 20 — Production Release Readiness & Security Audit', () => {
   // ============================================================
   // 4. RTDB CONFIGURATION SAFETY & PRIVACY FIREWALL
   // ============================================================
-  test('5. Remote configuration CANNOT override protected financial screen privacy', () => {
-    // Attempt to inject an ad on a protected financial screen
-    PROTECTED_FINANCIAL_SCREENS.forEach((screen) => {
-      const decision = adDecisionEngine.canShowAd({
-        placementId: 'test_banner',
-        screen,
-        isAdFree: false,
-        isOnline: true,
-      });
-
-      expect(decision.allowed).toBe(false);
-      expect(decision.reason).toBe('FINANCIAL_WORKFLOW');
-    });
-  });
-
   test('6. Malformed remote configuration safely fails validation and retains default fallback', () => {
     const malformedPayload = {
       version: 'invalid_version',

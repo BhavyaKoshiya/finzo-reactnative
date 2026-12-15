@@ -12,8 +12,11 @@ import { useAppTheme } from '../../../hooks/useAppTheme';
 import { selectLoanProfileById } from '../../../store/slices/loanProfilesSlice';
 import { selectRateRevisionsByLoanId } from '../../../store/slices/loanRateRevisionsSlice';
 import { ROUTES } from '../../../navigation/routes';
-import { formatDateForDisplay } from '../../../utils/dateUtils';
+import { formatLoanDate } from '../utils/loanDateUtils';
 import { formatCurrency, isIndianCurrency } from '../../../utils/financeFormatters';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { hasInlineAdAfter } from '../../../components/ads/inlineAdSlots';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 export const LoanRateRevisionsScreen = ({ route, navigation }) => {
   const { currentTheme } = useAppTheme();
@@ -65,13 +68,13 @@ export const LoanRateRevisionsScreen = ({ route, navigation }) => {
           activeOpacity={0.7}
           style={styles.cardContent}
           accessibilityRole="button"
-          accessibilityLabel={`Rate revision from ${prevRate}% to ${newRate}% on ${formatDateForDisplay(item.effectiveDate)}`}
+          accessibilityLabel={`Rate revision from ${prevRate}% to ${newRate}% on ${formatLoanDate(item.effectiveDate)}`}
         >
           <View style={styles.headerRow}>
             <View style={styles.dateRow}>
               <AppIcon icon={Calendar} size={14} color={currentTheme.textSecondary} />
               <AppText variant="caption" color={currentTheme.textSecondary} style={{ marginLeft: 4, fontWeight: '600' }}>
-                Effective {formatDateForDisplay(item.effectiveDate)}
+                Effective {formatLoanDate(item.effectiveDate)}
               </AppText>
             </View>
             <View
@@ -177,7 +180,14 @@ export const LoanRateRevisionsScreen = ({ route, navigation }) => {
       <FlatList
         data={revisions}
         keyExtractor={(item) => item.id}
-        renderItem={renderItem}
+        renderItem={({ item, index }) => (
+          <>
+            {renderItem({ item, index })}
+            {hasInlineAdAfter(index, revisions.length) && (
+              <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_LIST_NATIVE} adType="native" />
+            )}
+          </>
+        )}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
@@ -202,6 +212,9 @@ export const LoanRateRevisionsScreen = ({ route, navigation }) => {
                 : 'Track floating interest rate changes as your lender announces them.'}
             </AppText>
           </AppCard>
+        }
+        ListFooterComponent={
+          <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_LIST_NATIVE} adType="native" />
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>

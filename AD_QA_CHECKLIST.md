@@ -27,6 +27,7 @@ Verify each item before marking a phase complete.
 
 ## 2. Calculator Banner Verification
 
+- [ ] Banner slots show a banner-shaped native ad with a visible "Ad" label; AdChoices icon not covered
 - [ ] Banner renders correctly on EMI Calculator results
 - [ ] Banner shown only once per screen
 - [ ] Uses centralized `AdPlacement` component
@@ -66,19 +67,10 @@ Verify each item before marking a phase complete.
 
 ---
 
-## 5. Financial Workflow Protection
+## 5. Native Ads on Loan & Privacy Screens
 
-All these screens return `FINANCIAL_WORKFLOW` reason (100% ad-free):
-
-- [ ] `add_payment` / `edit_payment` / `delete_payment`
-- [ ] `correct_balance`
-- [ ] `add_loan` / `edit_loan`
-- [ ] `loan_private_details` / `loan_notes`
-- [ ] `loan_prepayment_simulator` / `loan_payoff_planner`
-- [ ] `loan_goals` / `loan_goal_details`
-- [ ] `pdf_export` / `pdf_generation`
-- [ ] `local_data_privacy`
-- [ ] RTDB config **cannot** override these protections
+- [ ] Every loan and privacy screen shows its native ads (see `AD_ARCHITECTURE.md` section 8)
+- [ ] No ad sits directly beside a Save, Delete or Clear button
 
 ---
 
@@ -133,8 +125,9 @@ All these screens return `FINANCIAL_WORKFLOW` reason (100% ad-free):
 - [ ] Preloading NEVER automatically displays an ad
 - [ ] Preload does NOT increment `opportunityCounter`
 - [ ] Preload does NOT consume the 3/session limit
-- [ ] Preload does NOT bypass `adDecisionEngine` or financial workflow protections
+- [ ] Preload does NOT bypass `adDecisionEngine`
 - [ ] Offline startup continues immediately without waiting for ads
+- [ ] Launch offline, then turn internet on: the launch screen returns, the app open ad shows, then Home opens
 - [ ] Ad initialization failure does not block startup or crash the application
 - [ ] Multiple initialization calls are idempotent and return the same promise
 - [ ] App-open ads remain strictly disabled (`enableAppOpenOnResume: false`)

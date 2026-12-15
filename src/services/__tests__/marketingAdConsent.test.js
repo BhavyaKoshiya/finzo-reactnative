@@ -24,7 +24,7 @@ jest.mock('react-native-marketing-plugin', () => ({
   MyAds: { nativeNormal: 'nativeNormal' },
 }));
 
-const remoteAdModel = { isad: true, isbannerenable: true, adTime: 3 };
+const remoteAdModel = { isad: true, isbannerenable: true, isnativeenable: true, adTime: 3 };
 
 describe('MarketingAdProvider consent', () => {
   beforeEach(() => {

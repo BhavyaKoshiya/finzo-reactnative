@@ -355,6 +355,12 @@ export const MyLoansScreen = ({ route, navigation }) => {
                 style={styles.emptyAddBtn}
                 accessibilityLabel="Add your first loan"
               />
+              <AdPlacement
+                screen="myLoans"
+                placementId={AD_PLACEMENTS.LOAN_LIST_NATIVE}
+                adType="native"
+                style={styles.emptyAd}
+              />
             </View>
           }
         />
@@ -551,6 +557,10 @@ const styles = StyleSheet.create({
   addAnotherContainer: {
     marginTop: 8,
     marginBottom: 16,
+  },
+  // Keeps the ad well clear of the Add button above it
+  emptyAd: {
+    marginTop: 40,
   },
   emptyContainer: {
     paddingTop: 32,

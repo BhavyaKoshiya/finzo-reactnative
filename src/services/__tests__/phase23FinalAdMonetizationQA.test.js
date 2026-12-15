@@ -4,7 +4,7 @@ import { AdProviderFactory } from '../adProviderFactory';
 import { MarketingAdProvider } from '../ads/marketingAdProvider';
 import { SimulatedAdProvider } from '../ads/simulatedAdProvider';
 import { interstitialFrequencyService, normalizeAdTime } from '../ads/interstitialFrequencyService';
-import { adDecisionEngine, AD_DECISION_REASONS, PROTECTED_FINANCIAL_SCREENS } from '../ads/adDecisionEngine';
+import { AD_DECISION_REASONS } from '../ads/adDecisionEngine';
 import { AD_PLACEMENTS } from '../ads/adPlacementConstants';
 import { AD_STATES, AD_PROVIDER_TYPES } from '../ads/adProviderTypes';
 import { rewardedAdSessionManager } from '../ads/rewardedAdSessionManager';
@@ -138,22 +138,6 @@ describe('Phase 23 — Final Ad Configuration & Monetization QA (Feature Freeze)
   // 5. FINANCIAL WORKFLOW PROTECTION & AD-FREE SUPPRESSION
   // ============================================================
   describe('5. Protected Financial Workflows & Entitlement Rules', () => {
-    test('All 15 protected screens reject ads and do not increment the opportunity counter', async () => {
-      const initialCount = interstitialFrequencyService.getCounter();
-
-      for (const screen of PROTECTED_FINANCIAL_SCREENS) {
-        const res = await adService.showInterstitial(AD_PLACEMENTS.CALCULATOR_INTERSTITIAL, {
-          screen,
-          isOnline: true,
-          isAdFree: false,
-        });
-
-        expect(res.status).toBe(AD_STATES.FAILED);
-        expect(res.reason).toBe(AD_DECISION_REASONS.FINANCIAL_WORKFLOW);
-        expect(interstitialFrequencyService.getCounter()).toBe(initialCount);
-      }
-    });
-
     test('Offline state rejects ads and preserves opportunity counter without accumulating debt', async () => {
       const initialCount = interstitialFrequencyService.getCounter();
 

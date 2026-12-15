@@ -34,6 +34,9 @@ import {
 } from '../../../store/slices/loanNotesSlice';
 import { NOTE_CATEGORIES, MAX_NOTES_PER_LOAN, createLoanNote } from '../types/loanNoteTypes';
 import { formatLoanDate } from '../utils/loanDateUtils';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { hasInlineAdAfter } from '../../../components/ads/inlineAdSlots';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 const CATEGORY_OPTIONS = Object.values(NOTE_CATEGORIES).map((cat) => ({
   label: cat,
@@ -264,35 +267,40 @@ export const LoanNotesScreen = ({ route, navigation }) => {
             {unpinnedNotes.length > 0 && (
               <View style={styles.sectionBlock}>
                 {pinnedNotes.length > 0 && <AppText variant="sectionTitle" style={{ marginBottom: 8 }}>Other Notes</AppText>}
-                {unpinnedNotes.map((note) => (
-                  <AppCard key={note.id} style={styles.noteCard}>
-                    <View style={styles.noteTopRow}>
-                      <View style={styles.catBadge}>
-                        <AppText variant="caption" color={currentTheme.primary} style={{ fontWeight: '700' }}>
-                          {note.category}
-                        </AppText>
+                {unpinnedNotes.map((note, index) => (
+                  <React.Fragment key={note.id}>
+                    <AppCard style={styles.noteCard}>
+                      <View style={styles.noteTopRow}>
+                        <View style={styles.catBadge}>
+                          <AppText variant="caption" color={currentTheme.primary} style={{ fontWeight: '700' }}>
+                            {note.category}
+                          </AppText>
+                        </View>
+                        <View style={styles.noteActionRow}>
+                          <TouchableOpacity onPress={() => dispatch(toggleLoanNotePinned(note.id))} style={styles.iconBtn}>
+                            <AppIcon icon={Pin} size={18} color={currentTheme.textMuted} />
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={() => handleOpenEditModal(note)} style={styles.iconBtn}>
+                            <AppIcon icon={Edit3} size={18} color={currentTheme.textMuted} />
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={() => handleDeleteNote(note.id)} style={styles.iconBtn}>
+                            <AppIcon icon={Trash2} size={18} color={currentTheme.error} />
+                          </TouchableOpacity>
+                        </View>
                       </View>
-                      <View style={styles.noteActionRow}>
-                        <TouchableOpacity onPress={() => dispatch(toggleLoanNotePinned(note.id))} style={styles.iconBtn}>
-                          <AppIcon icon={Pin} size={18} color={currentTheme.textMuted} />
-                        </TouchableOpacity>
-                        <TouchableOpacity onPress={() => handleOpenEditModal(note)} style={styles.iconBtn}>
-                          <AppIcon icon={Edit3} size={18} color={currentTheme.textMuted} />
-                        </TouchableOpacity>
-                        <TouchableOpacity onPress={() => handleDeleteNote(note.id)} style={styles.iconBtn}>
-                          <AppIcon icon={Trash2} size={18} color={currentTheme.error} />
-                        </TouchableOpacity>
-                      </View>
-                    </View>
 
-                    <AppText variant="cardTitle" style={{ marginBottom: 4 }}>{note.title}</AppText>
-                    {note.body ? (
-                      <AppText variant="bodySmall" color={currentTheme.textSecondary} style={{ marginBottom: 8 }}>
-                        {note.body}
-                      </AppText>
-                    ) : null}
-                    <AppText variant="caption" color={currentTheme.textMuted}>{formatLoanDate(note.createdAt)}</AppText>
-                  </AppCard>
+                      <AppText variant="cardTitle" style={{ marginBottom: 4 }}>{note.title}</AppText>
+                      {note.body ? (
+                        <AppText variant="bodySmall" color={currentTheme.textSecondary} style={{ marginBottom: 8 }}>
+                          {note.body}
+                        </AppText>
+                      ) : null}
+                      <AppText variant="caption" color={currentTheme.textMuted}>{formatLoanDate(note.createdAt)}</AppText>
+                    </AppCard>
+                    {hasInlineAdAfter(index, unpinnedNotes.length) && (
+                      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_LIST_NATIVE} adType="native" />
+                    )}
+                  </React.Fragment>
                 ))}
               </View>
             )}
@@ -307,6 +315,8 @@ export const LoanNotesScreen = ({ route, navigation }) => {
             <PrimaryButton title="Create First Note" icon={Plus} onPress={handleOpenAddModal} />
           </AppCard>
         )}
+
+        <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_LIST_NATIVE} adType="native" />
       </View>
 
       {/* Note Form Modal */}

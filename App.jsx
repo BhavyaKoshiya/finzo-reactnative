@@ -8,6 +8,7 @@ import notifee, { EventType } from '@notifee/react-native';
 import { store, persistor } from './src/store';
 import AppNavigator from './src/navigation/AppNavigator';
 import { selectCurrency } from './src/store/slices/settingsSlice';
+import { selectIsOnline } from './src/store/slices/connectivitySlice';
 import { setActiveCurrency } from './src/utils/financeFormatters';
 import { navigate } from './src/navigation/navigationRef';
 import ROUTES from './src/navigation/routes';
@@ -18,6 +19,7 @@ import AppUpdateGate from './src/components/containers/AppUpdateGate';
 
 import SimulatedInterstitialModal from './src/components/ads/SimulatedInterstitialModal';
 import adService from './src/services/adService';
+import { enableTestAds } from './src/services/ads/testAdUnits';
 import firebaseAnalyticsService, { ANALYTICS_EVENTS } from './src/services/firebaseAnalyticsService';
 import firebaseCrashlyticsService from './src/services/firebaseCrashlyticsService';
 import firebaseMessagingService from './src/services/firebaseMessagingService';
@@ -31,6 +33,12 @@ function CurrencyScope({ children }) {
   setActiveCurrency(currency);
   return <React.Fragment key={currency}>{children}</React.Fragment>;
 }
+
+// Debug builds never request live ads; release builds always do
+if (__DEV__) enableTestAds();
+
+// AppContent mounts twice when the app is launched offline (see AppStartupGate)
+let appOpenLogged = false;
 
 function AppContent() {
   useEffect(() => {
@@ -46,12 +54,18 @@ function AppContent() {
 
     reconcileState();
 
-    // 2. Asynchronous, non-blocking marketing ad provider initialization
-    adService.initialize().catch(() => {});
+    // 2. Asynchronous, non-blocking marketing ad provider initialization. Skipped offline:
+    // a failed start would use up the startup ad AppStartupGate shows after reconnecting.
+    if (selectIsOnline(store.getState())) {
+      adService.initialize().catch(() => {});
+    }
 
     // 3. Asynchronous, non-blocking Firebase services initialization
     firebaseCrashlyticsService.initialize().catch(() => {});
-    firebaseAnalyticsService.logEvent(ANALYTICS_EVENTS.APP_OPEN).catch(() => {});
+    if (!appOpenLogged) {
+      appOpenLogged = true;
+      firebaseAnalyticsService.logEvent(ANALYTICS_EVENTS.APP_OPEN).catch(() => {});
+    }
 
     // 4. Foreground FCM message listener
     const unsubscribeFcm = firebaseMessagingService.onMessage(() => {});

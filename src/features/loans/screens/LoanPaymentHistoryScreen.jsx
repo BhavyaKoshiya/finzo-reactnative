@@ -16,6 +16,9 @@ import { PAYMENT_TYPES } from '../constants/loanPaymentConstants';
 import LoanPaymentCard from '../components/LoanPaymentCard';
 import { formatCurrency } from '../../../utils/financeFormatters';
 import { ROUTES } from '../../../navigation/routes';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { hasInlineAdAfter } from '../../../components/ads/inlineAdSlots';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 export const LoanPaymentHistoryScreen = ({ route, navigation }) => {
   const { currentTheme } = useAppTheme();
@@ -49,6 +52,9 @@ export const LoanPaymentHistoryScreen = ({ route, navigation }) => {
       data: g.data,
     }));
   }, [filteredPayments]);
+
+  // Payments in display order, across the month sections
+  const listedPayments = useMemo(() => groupedSections.flatMap((section) => section.data), [groupedSections]);
 
   if (!loan) {
     return (
@@ -166,11 +172,19 @@ export const LoanPaymentHistoryScreen = ({ route, navigation }) => {
           </View>
         )}
         renderItem={({ item }) => (
-          <LoanPaymentCard
-            payment={item}
-            onPress={() => navigation.navigate(ROUTES.EDIT_PAYMENT, { paymentId: item.id })}
-          />
+          <>
+            <LoanPaymentCard
+              payment={item}
+              onPress={() => navigation.navigate(ROUTES.EDIT_PAYMENT, { paymentId: item.id })}
+            />
+            {hasInlineAdAfter(listedPayments.indexOf(item), listedPayments.length) && (
+              <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_LIST_NATIVE} adType="native" />
+            )}
+          </>
         )}
+        ListFooterComponent={
+          <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_LIST_NATIVE} adType="native" />
+        }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <EmptyState

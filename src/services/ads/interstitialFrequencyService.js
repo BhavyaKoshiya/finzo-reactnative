@@ -1,11 +1,9 @@
-import { isProtectedScreen } from './adDecisionEngine';
-
 /**
  * App-Side Interstitial Frequency Service.
  * Manages interstitial opportunity counting using the marketing JSON `adTime` parameter.
  *
  * Replaces fixed time cooldowns with deterministic opportunity-based threshold gating.
- * Example: `adTime: 3` triggers an interstitial on every 3rd eligible non-financial opportunity.
+ * Example: `adTime: 3` triggers an interstitial on every 3rd eligible opportunity.
  *
  * State is strictly local in-memory (session-scoped) and NEVER uploaded to external servers.
  */
@@ -62,11 +60,6 @@ export class InterstitialFrequencyService {
   isActionEligible(action) {
     if (!action || typeof action !== 'string') return false;
     const normalized = action.toLowerCase().trim();
-
-    // Financial workflows are strictly barred from counting
-    if (isProtectedScreen(normalized)) {
-      return false;
-    }
 
     return (
       INTERSTITIAL_ELIGIBLE_ACTIONS.includes(normalized) ||

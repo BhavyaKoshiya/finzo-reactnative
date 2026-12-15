@@ -42,6 +42,8 @@ import {
   SCENARIO_TYPES,
 } from '../utils/loanScenarioEngine';
 import { getLoanReportAdapter, generateAndShareReport } from '../../reports';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 const PRESET_EXTRA_EMIS = [
   { value: 1000 },
@@ -253,6 +255,8 @@ export const LoanPayoffPlannerScreen = ({ route, navigation }) => {
         </View>
       </AppCard>
 
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" />
+
       {/* Scenario Type Tabs */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll}>
         <View style={styles.tabsRow}>
@@ -391,6 +395,8 @@ export const LoanPayoffPlannerScreen = ({ route, navigation }) => {
           </View>
         )}
       </AppCard>
+
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" />
 
       {/* Simulation Results & Impact Hero */}
       {simulation && simulation.success ? (
@@ -536,6 +542,8 @@ export const LoanPayoffPlannerScreen = ({ route, navigation }) => {
               </TouchableOpacity>
             )}
           </AppCard>
+
+          <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" />
         </View>
       ) : (
         <AppCard style={[styles.errorCard, { borderColor: currentTheme.error }]}>

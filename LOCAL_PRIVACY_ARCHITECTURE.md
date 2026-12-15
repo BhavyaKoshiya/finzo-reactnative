@@ -33,4 +33,3 @@ The advertising layer and external services are strictly isolated from applicati
 ### Mandatory Rules
 1. `AdProvider` inputs accept ONLY `placementId`, `adType`, and generic options.
 2. Firebase Realtime Database is used strictly for public application configuration (`/config`). Zero user data is uploaded to Firebase.
-3. Protected financial workflow screens (`AddPaymentScreen`, balance correction, notes, credentials, PDF export) are **100% ad-free**.

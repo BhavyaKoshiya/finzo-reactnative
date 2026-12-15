@@ -15,10 +15,15 @@ export const AD_PLACEMENTS = {
   MY_LOANS_BANNER: 'my_loans_banner',
   LOAN_DETAILS_NATIVE: 'loan_details_native',
   LOAN_INSIGHTS_BANNER: 'loan_insights_banner',
+  LOAN_FORM_NATIVE: 'loan_form_native',
+  LOAN_LIST_NATIVE: 'loan_list_native',
+  LOAN_TOOLS_NATIVE: 'loan_tools_native',
 
   PROFILE_BANNER: 'profile_banner',
   PROFILE_NATIVE: 'profile_native',
   PROFILE_REWARDED: 'profile_rewarded',
+
+  PRIVACY_NATIVE: 'privacy_native',
 
   REWARDS_BANNER: 'rewards_banner',
   REWARDS_NATIVE: 'rewards_native',

@@ -5,7 +5,7 @@
  * logic works correctly, and production safety is enforced.
  */
 
-import { canShowAd, AD_DECISION_REASONS, PROTECTED_FINANCIAL_SCREENS, isProtectedScreen } from '../../services/ads/adDecisionEngine';
+import { canShowAd, AD_DECISION_REASONS } from '../../services/ads/adDecisionEngine';
 import { AdProviderFactory } from '../../services/adProviderFactory';
 import { SimulatedAdProvider } from '../../services/ads/simulatedAdProvider';
 import { NoAdProvider } from '../../services/ads/noAdProvider';
@@ -219,63 +219,6 @@ describe('Phase 18.2 — Offline Suppression', () => {
     });
     expect(decision.allowed).toBe(false);
     expect(decision.reason).toBe(AD_DECISION_REASONS.OFFLINE);
-  });
-});
-
-// ============================================================
-// 5. FINANCIAL WORKFLOW PROTECTION
-// ============================================================
-
-describe('Phase 18.2 — Financial Workflow Protection', () => {
-  const protectedScreens = [
-    'add_payment',
-    'edit_payment',
-    'delete_payment',
-    'correct_balance',
-    'add_loan',
-    'edit_loan',
-    'loan_private_details',
-    'loan_notes',
-    'loan_prepayment_simulator',
-    'loan_payoff_planner',
-    'loan_goals',
-    'loan_goal_details',
-    'pdf_export',
-    'pdf_generation',
-    'local_data_privacy',
-  ];
-
-  test('16. All protected financial screens are registered', () => {
-    protectedScreens.forEach((screen) => {
-      expect(PROTECTED_FINANCIAL_SCREENS).toContain(screen);
-    });
-  });
-
-  test('17. All protected screens return FINANCIAL_WORKFLOW reason', () => {
-    protectedScreens.forEach((screen) => {
-      const decision = canShowAd({
-        adType: 'banner',
-        screen,
-        isOnline: true,
-        isAdFree: false,
-        config: FULL_CONFIG,
-        provider: makeProvider(),
-      });
-      expect(decision.allowed).toBe(false);
-      expect(decision.reason).toBe(AD_DECISION_REASONS.FINANCIAL_WORKFLOW);
-    });
-  });
-
-  test('18. isProtectedScreen returns true for all protected screens', () => {
-    protectedScreens.forEach((screen) => {
-      expect(isProtectedScreen(screen)).toBe(true);
-    });
-  });
-
-  test('19. Non-protected screens are not blocked by financial protection', () => {
-    ['home', 'calculators', 'myLoans', 'profile', 'rewards', 'loanDetails'].forEach((screen) => {
-      expect(isProtectedScreen(screen)).toBe(false);
-    });
   });
 });
 

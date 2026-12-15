@@ -13,6 +13,8 @@ import { CheckSquare, Square, Calculator, Sparkles, Building2, CheckCircle2, Ale
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { PAYMENT_TYPE_OPTIONS, PAYMENT_TYPES, PREPAYMENT_STRATEGIES, PREPAYMENT_STRATEGY_OPTIONS } from '../constants/loanPaymentConstants';
 import { formatCurrency } from '../../../utils/financeFormatters';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 export const LoanPaymentForm = ({ form, onSave, onCancel, currentLoanOutstanding = 0 }) => {
   const { currentTheme } = useAppTheme();
@@ -195,6 +197,8 @@ export const LoanPaymentForm = ({ form, onSave, onCancel, currentLoanOutstanding
           placeholder="Select due date if applicable"
         />
       </AppCard>
+
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_FORM_NATIVE} adType="native" />
 
       {/* SECTION 2: Payment Preview Card */}
       <AppCard style={[styles.sectionCard, { backgroundColor: currentTheme.primaryLight }]}>
@@ -390,6 +394,8 @@ export const LoanPaymentForm = ({ form, onSave, onCancel, currentLoanOutstanding
           </View>
         )}
       </AppCard>
+
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_FORM_NATIVE} adType="native" />
 
       {/* SECTION 4: Notes / Reference */}
       <AppCard style={styles.sectionCard}>

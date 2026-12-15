@@ -30,6 +30,7 @@ jest.mock('react-native-marketing-plugin', () => ({
 const remoteAdModel = {
   isad: true,
   isbannerenable: true,
+  isnativeenable: true,
   isinterstitialenable: true,
   isrewarded: true,
   adTime: 3,

@@ -5,8 +5,8 @@ import { getNavigationTheme } from './navigationTheme';
 import { useAppTheme } from '../hooks/useAppTheme';
 import { navigationRef } from './navigationRef';
 import adService from '../services/adService';
+import { consumeCountedNavigation } from '../services/ads/navigationAdGuard';
 import { AD_PLACEMENTS } from '../services/ads/adPlacementConstants';
-import { isProtectedScreen } from '../services/ads/adDecisionEngine';
 
 export const AppNavigator = () => {
   const { currentTheme, isDark } = useAppTheme();
@@ -30,14 +30,12 @@ export const AppNavigator = () => {
     if (previousRouteName && currentRouteName && previousRouteName !== currentRouteName) {
       routeNameRef.current = currentRouteName;
 
-      // Avoid double triggering if an interstitial was just attempted within 1500ms (e.g. via useInterstitialAd)
+      // useInterstitialAd already counted this back press
+      if (consumeCountedNavigation()) return;
+
+      // Rapid navigation counts once
       const now = Date.now();
       if (now - lastAdAttemptTimeRef.current < 1500) {
-        return;
-      }
-
-      // Check financial workflow protection: sensitive flows must never show interstitials
-      if (isProtectedScreen(previousRouteName) || isProtectedScreen(currentRouteName)) {
         return;
       }
 

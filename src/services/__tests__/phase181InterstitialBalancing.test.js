@@ -59,23 +59,6 @@ describe('Phase 18.1 — Interstitial Monetization Balancing & Remote Frequency 
     expect(res5.reason).toBe('session_limit');
   });
 
-  test('3. Decision Precedence: Financial workflow override has absolute priority', () => {
-    const t0 = new Date('2026-08-13T10:00:00Z');
-    const freqStatus = adFrequencyService.canShowInterstitial({ cooldownMinutes: 3, maxPerSession: 3, now: t0 });
-
-    const decision = adDecisionEngine.canShowAd({
-      adType: 'interstitial',
-      screen: 'add_payment',
-      isOnline: true,
-      isAdFree: false,
-      config: baseConfig,
-      frequencyStatus: freqStatus,
-    });
-
-    expect(decision.allowed).toBe(false);
-    expect(decision.reason).toBe(AD_DECISION_REASONS.FINANCIAL_WORKFLOW);
-  });
-
   test('4. Decision Precedence: Ad-free entitlement suppresses interstitials regardless of session count', () => {
     const t0 = new Date('2026-08-13T10:00:00Z');
     const freqStatus = adFrequencyService.canShowInterstitial({ cooldownMinutes: 3, maxPerSession: 3, now: t0 });

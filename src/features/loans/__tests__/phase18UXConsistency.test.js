@@ -4,7 +4,7 @@ import { getCurrentLoanBalance, recalculateLoanBalanceFromPayments } from '../ut
 import { selectLoanProfileById, selectActiveLoanProfiles } from '../../../store/slices/loanProfilesSlice';
 import { selectPaymentsForLoan } from '../../../store/slices/loanPaymentsSlice';
 import { selectIsAdFree, selectAdFreeUntil } from '../../../store/slices/rewardsSlice';
-import { AD_DECISION_REASONS, isProtectedScreen } from '../../../services/ads/adDecisionEngine';
+import { AD_DECISION_REASONS } from '../../../services/ads/adDecisionEngine';
 
 describe('Phase 18 — App-Wide UX Consistency, Navigation Polish & Quality Audit Tests', () => {
   const sampleLoan = {
@@ -66,13 +66,6 @@ describe('Phase 18 — App-Wide UX Consistency, Navigation Polish & Quality Audi
 
     expect(finalEstimatedBalance).toBeLessThanOrEqual(3500000);
     expect(finalEstimatedBalance).toBeGreaterThan(0);
-  });
-
-  test('4. Protected Financial Workflows: 100% ad-free on sensitive task screens', () => {
-    const sensitiveScreens = ['add_payment', 'edit_payment', 'add_loan', 'correct_balance', 'pdf_export'];
-    sensitiveScreens.forEach((screen) => {
-      expect(isProtectedScreen(screen)).toBe(true);
-    });
   });
 
   test('5. Ad-Free Entitlement Selectors: State handles active and expired states', () => {

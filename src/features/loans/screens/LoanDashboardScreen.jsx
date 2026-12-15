@@ -20,6 +20,9 @@ import {
 import LoanDashboardSummary from '../components/LoanDashboardSummary';
 import LoanProfileCard from '../components/LoanProfileCard';
 import { ROUTES } from '../../../navigation/routes';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { hasInlineAdAfter } from '../../../components/ads/inlineAdSlots';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 export const LoanDashboardScreen = ({ navigation }) => {
   const { currentTheme } = useAppTheme();
@@ -114,14 +117,22 @@ export const LoanDashboardScreen = ({ navigation }) => {
             />
           ) : null
         }
-        renderItem={({ item }) => (
-          <LoanProfileCard
-            profile={item}
-            onPress={() =>
-              navigation.navigate(ROUTES.LOAN_DETAILS, { loanId: item.id })
-            }
-          />
+        renderItem={({ item, index }) => (
+          <>
+            <LoanProfileCard
+              profile={item}
+              onPress={() =>
+                navigation.navigate(ROUTES.LOAN_DETAILS, { loanId: item.id })
+              }
+            />
+            {hasInlineAdAfter(index, displayedLoans.length) && (
+              <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_LIST_NATIVE} adType="native" />
+            )}
+          </>
         )}
+        ListFooterComponent={
+          <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_LIST_NATIVE} adType="native" />
+        }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <EmptyState

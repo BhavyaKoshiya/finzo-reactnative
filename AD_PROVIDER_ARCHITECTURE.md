@@ -15,7 +15,7 @@ This document specifies the technical integration of **react-native-marketing-pl
 ┌─────────────────────────────────────────────────────────────┐
 │ LoanPilot adService & adDecisionEngine (Authoritative Engine)    │
 │  - interstitialFrequencyService (adTime Opportunity Counter) │
-│  - 3/Session Limit - 15 Protected Screens - Ad-Free Timer    │
+│  - 3/Session Limit - Ad-Free Timer                           │
 │  - Offline Gating  - 5 Rewarded/Day Cap                      │
 └──────────────────────────────┬──────────────────────────────┘
                                │

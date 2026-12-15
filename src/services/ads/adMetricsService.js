@@ -18,7 +18,6 @@ class AdMetricsService {
       rewardedCancellations: 0,
       adFreeSuppressions: 0,
       offlineSuppressions: 0,
-      protectedWorkflowSuppressions: 0,
     };
     this.decisionLogs = [];
   }
@@ -51,7 +50,6 @@ class AdMetricsService {
   recordSuppression(reason) {
     if (reason === 'AD_FREE_ACTIVE') this.metrics.adFreeSuppressions += 1;
     if (reason === 'OFFLINE') this.metrics.offlineSuppressions += 1;
-    if (reason === 'FINANCIAL_WORKFLOW') this.metrics.protectedWorkflowSuppressions += 1;
   }
 
   logDecision(entry) {
@@ -90,7 +88,6 @@ class AdMetricsService {
       rewardedCancellations: 0,
       adFreeSuppressions: 0,
       offlineSuppressions: 0,
-      protectedWorkflowSuppressions: 0,
     };
     this.decisionLogs = [];
   }

@@ -15,6 +15,8 @@ import { addRateRevision } from '../../../store/slices/loanRateRevisionsSlice';
 import { useRateRevisionForm } from '../hooks/useRateRevisionForm';
 import { RATE_ADJUSTMENT_STRATEGIES, RATE_ADJUSTMENT_STRATEGY_OPTIONS } from '../types/rateRevisionTypes';
 import { formatCurrency, getCurrencySymbol, isIndianCurrency } from '../../../utils/financeFormatters';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 export const AddRateRevisionScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
@@ -174,6 +176,8 @@ export const AddRateRevisionScreen = ({ route, navigation }) => {
           />
         </AppCard>
 
+        <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_FORM_NATIVE} adType="native" />
+
         {/* Section 3: Adjustment Strategy */}
         <AppCard style={styles.card}>
           <AppText variant="caption" color={currentTheme.textMuted} style={styles.sectionHeader}>
@@ -303,6 +307,8 @@ export const AddRateRevisionScreen = ({ route, navigation }) => {
             )}
           </AppCard>
         )}
+
+        <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_FORM_NATIVE} adType="native" />
 
         {/* Section 5: Optional Bank Override */}
         <AppCard style={styles.card}>

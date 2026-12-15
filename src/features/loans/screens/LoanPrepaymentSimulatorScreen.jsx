@@ -22,6 +22,8 @@ import {
   simulateLoanPrepayment,
   SIMULATION_STRATEGIES,
 } from '../utils/loanPrepaymentSimulation';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 const PRESET_AMOUNTS = [
   { value: 10000 },
@@ -207,6 +209,8 @@ export const LoanPrepaymentSimulatorScreen = ({ route, navigation }) => {
         </View>
       </AppCard>
 
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" />
+
       {/* Input Section: Prepayment Amount & Strategy Selection */}
       <AppCard style={styles.inputCard}>
         <AppText variant="sectionTitle" style={styles.cardHeading}>
@@ -344,6 +348,8 @@ export const LoanPrepaymentSimulatorScreen = ({ route, navigation }) => {
         </AppCard>
       )}
 
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" />
+
       {/* Before / After Comparison Table */}
       {simulation && simulation.success && (
         <AppCard style={styles.comparisonCard}>
@@ -431,6 +437,8 @@ export const LoanPrepaymentSimulatorScreen = ({ route, navigation }) => {
           </View>
         )}
       </AppCard>
+
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" />
 
       {/* SECTION: Close Loan Today (Foreclosure Calculator) */}
       {foreclosure && (

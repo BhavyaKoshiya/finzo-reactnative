@@ -9,7 +9,7 @@ This document outlines the provider-agnostic, moderate, privacy-first advertisin
 ## 1. Overview & Core Philosophy
 
 LoanPilot is an offline-first financial calculator and loan tracking utility.
-- **Financial Integrity**: Financial workflows (recording payments, editing loans, balance correction, private notes, credentials, PDF exports) are **100% AD-FREE**.
+- **Ads on Every Online Screen**: Every screen has native ads, scaled to its length; no screen is exempt. Ads sit between sections, never next to Save or Delete buttons.
 - **Privacy First**: Zero financial data (loan amounts, EMIs, interest rates, account numbers, balances, payment history) is ever passed to the advertising layer or external services.
 - **Swappable Infrastructure**: React Native screens do not depend directly on any specific advertising SDK (e.g. AdMob, AppLovin, Unity Ads). All screens interact through `adService` and `AdPlacement`.
 
@@ -91,13 +91,12 @@ All IDs in `adPlacementConstants.js`:
 - **State Scope**: In-memory / session state managed by `interstitialFrequencyService`. Zero persistence in financial Redux slices.
 
 ### Decision Precedence Hierarchy
-1. **Financial Workflow Protection** (15 protected screens $\rightarrow$ STOP, zero counter accumulation)
-2. **Ad-Free Entitlement** (`adFreeUntil > now` $\rightarrow$ STOP, zero counter accumulation)
-3. **Offline Connectivity** (`isOnline === false` $\rightarrow$ STOP, zero counter accumulation)
-4. **Global Ads Disabled** (`ads.enabled === false` $\rightarrow$ STOP, zero counter accumulation)
-5. **Placement Disabled** (per-screen RTDB config $\rightarrow$ STOP, zero counter accumulation)
-6. **Session Limit Reached** (`sessionCount >= 3` $\rightarrow$ STOP)
-7. **Opportunity Counting & Threshold Check**:
+1. **Ad-Free Entitlement** (`adFreeUntil > now` $\rightarrow$ STOP, zero counter accumulation)
+2. **Offline Connectivity** (`isOnline === false` $\rightarrow$ STOP, zero counter accumulation)
+3. **Global Ads Disabled** (`ads.enabled === false` $\rightarrow$ STOP, zero counter accumulation)
+4. **Placement Disabled** (per-screen RTDB config $\rightarrow$ STOP, zero counter accumulation)
+5. **Session Limit Reached** (`sessionCount >= 3` $\rightarrow$ STOP)
+6. **Opportunity Counting & Threshold Check**:
    - Increments in-memory `opportunityCounter++`.
    - If `opportunityCounter < adTime` $\rightarrow$ suppress (`THRESHOLD_NOT_MET`).
    - If `opportunityCounter >= adTime` $\rightarrow$ reset `opportunityCounter = 0`, increment `sessionCount++`, trigger interstitial show.
@@ -146,24 +145,14 @@ If remote config is malformed or invalid, `DEFAULT_ADS_CONFIG` local defaults (3
 
 1. **Ad-Free Entitlement (`adFreeUntil > now`)**: Automatically suppresses ordinary banner, native, and interstitial ads. Rewarded ads remain available (user-initiated).
 2. **Internet Connection Requirement (`isInternetReachable`)**: Ads require internet. If offline, ad loading is bypassed cleanly without error toasts or broken UI.
-3. **No Financial Actions Interruption**: AddPaymentScreen, balance updates, private details, notes, PDF generation, and repayment actions remain **100% ad-free**.
 
 ---
 
-## 8. Protected Financial Workflows (100% Ad-Free)
+## 8. Native Ads per Screen
 
-These screens are always ad-free regardless of any configuration:
-
-- Add Loan / Edit Loan
-- Record Payment / Edit Payment / Delete Payment
-- Balance Correction
-- Prepayment Simulator / Payoff Planner
-- Loan Goals / Loan Goal Details
-- Private Details / Notes
-- PDF Export / PDF Generation
-- Local Data Privacy
-
-RTDB configuration **cannot** override these protections.
+- Short screens: 1. Medium: 2. Long (Loan Insights, Prepayment Simulator, Payoff Planner, Loan Details, loan form): 3. Privacy Policy: 4.
+- Lists (My Loans dashboard, payments, rate revisions, notes): after the 3rd item, then every 8 items (`hasInlineAdAfter`), plus one at the end.
+- Loan screens use the `loanDetails` RTDB placement config; privacy screens use `profile`.
 
 ---
 
@@ -204,5 +193,5 @@ When LoanPilot obtains ad network approvals in the future:
 6. **Zero Impact on Frequency & Session Limits**:
    - Preload operations do NOT increment `opportunityCounter`.
    - Preload operations do NOT consume the 3/session interstitial limit.
-   - Preload operations do NOT bypass `adDecisionEngine` or financial workflow protections.
+   - Preload operations do NOT bypass `adDecisionEngine`.
 

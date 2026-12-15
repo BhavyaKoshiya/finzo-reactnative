@@ -1,4 +1,4 @@
-import adDecisionEngine, { AD_DECISION_REASONS, PROTECTED_FINANCIAL_SCREENS } from '../ads/adDecisionEngine';
+import adDecisionEngine, { AD_DECISION_REASONS } from '../ads/adDecisionEngine';
 import { rewardedAdSessionManager, SESSION_STATES } from '../ads/rewardedAdSessionManager';
 import { adFrequencyService } from '../ads/adFrequencyService';
 import { adService } from '../adService';
@@ -22,21 +22,6 @@ describe('Phase 16.17 — Ad Experience QA, Monetization Controls & Security Tes
       enabled: true,
     },
   };
-
-  test('1. Financial Workflow Protection: All protected screens return FINANCIAL_WORKFLOW reason', () => {
-    PROTECTED_FINANCIAL_SCREENS.forEach((screen) => {
-      const decision = adDecisionEngine.canShowAd({
-        adType: 'banner',
-        screen,
-        isOnline: true,
-        isAdFree: false,
-        config: validSampleConfig,
-      });
-
-      expect(decision.allowed).toBe(false);
-      expect(decision.reason).toBe(AD_DECISION_REASONS.FINANCIAL_WORKFLOW);
-    });
-  });
 
   test('2. Ad-Free Always Wins: adFreeUntil > now suppresses ordinary ads', () => {
     const bannerDecision = adDecisionEngine.canShowAd({

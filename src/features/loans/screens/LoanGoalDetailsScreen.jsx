@@ -36,6 +36,8 @@ import { deriveGoalProgress } from '../utils/loanGoalUtils';
 import { formatCurrency } from '../../../utils/financeFormatters';
 import { formatLoanDate } from '../utils/loanDateUtils';
 import { generateAndShareReport } from '../../reports';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 export const LoanGoalDetailsScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
@@ -189,6 +191,8 @@ export const LoanGoalDetailsScreen = ({ route, navigation }) => {
             <AppText variant="caption" color={currentTheme.textMuted}>{derived.progressPercentage}% Complete</AppText>
           </View>
         </AppCard>
+
+        <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" />
 
         {/* Baseline Comparison Card ("What changed since you set this goal") */}
         <AppCard style={styles.baselineCard}>

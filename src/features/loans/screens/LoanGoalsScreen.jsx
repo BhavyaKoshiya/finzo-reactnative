@@ -16,6 +16,8 @@ import { selectLoanGoalsByLoanId } from '../../../store/slices/loanGoalsSlice';
 import { GOAL_STATUS } from '../types/loanGoalTypes';
 import LoanGoalCard from '../components/LoanGoalCard';
 import { ROUTES } from '../../../navigation/routes';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 export const LoanGoalsScreen = ({ route, navigation }) => {
   const { currentTheme } = useAppTheme();
@@ -95,6 +97,8 @@ export const LoanGoalsScreen = ({ route, navigation }) => {
           />
         </AppCard>
       )}
+
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_LIST_NATIVE} adType="native" />
 
       {/* Completed Goals History */}
       {completedGoals.length > 0 && (

@@ -6,7 +6,7 @@ import {
   DEFAULT_MAX_PER_SESSION,
   INTERSTITIAL_ELIGIBLE_ACTIONS,
 } from '../ads/interstitialFrequencyService';
-import { adDecisionEngine, AD_DECISION_REASONS, PROTECTED_FINANCIAL_SCREENS } from '../ads/adDecisionEngine';
+import { AD_DECISION_REASONS } from '../ads/adDecisionEngine';
 import adService from '../adService';
 import { AD_STATES } from '../ads/adProviderTypes';
 import { AD_PLACEMENTS } from '../ads/adPlacementConstants';
@@ -155,24 +155,6 @@ describe('Phase 22 — App-Side Interstitial Frequency & Marketing JSON adTime',
   // 3. SAFETY GATES PRECEDENCE OVER COUNTER
   // ============================================================
   describe('5. Safety Gates Precedence: Zero counter debt accumulation', () => {
-    test('15 Protected financial workflows never increment the counter', async () => {
-      const initialCounter = interstitialFrequencyService.getCounter();
-
-      for (const screen of PROTECTED_FINANCIAL_SCREENS) {
-        const res = await adService.showInterstitial(AD_PLACEMENTS.CALCULATOR_INTERSTITIAL, {
-          screen,
-          isOnline: true,
-          isAdFree: false,
-          adTime: 3,
-        });
-
-        expect(res.status).toBe(AD_STATES.FAILED);
-        expect(res.reason).toBe(AD_DECISION_REASONS.FINANCIAL_WORKFLOW);
-        // Counter must remain at initial value
-        expect(interstitialFrequencyService.getCounter()).toBe(initialCounter);
-      }
-    });
-
     test('Offline state never increments the counter', async () => {
       const initialCounter = interstitialFrequencyService.getCounter();
 

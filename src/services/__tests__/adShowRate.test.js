@@ -175,4 +175,66 @@ describe('Startup app open ad only shows while the splash is up', () => {
     expect(adService.endStartupAd).toHaveBeenCalled();
     expect(adService.waitForStartupAd).not.toHaveBeenCalled();
   });
+
+  describe('launched offline', () => {
+    const OFFLINE = { status: 'offline', isConnected: false, isInternetReachable: false };
+    const ONLINE = { status: 'online', isConnected: true, isInternetReachable: true };
+    let emitConnectivity;
+
+    beforeEach(() => {
+      jest.spyOn(connectivityService, 'getConnectivityState').mockResolvedValue(OFFLINE);
+      jest.spyOn(connectivityService, 'subscribeToConnectivity').mockImplementation((listener) => {
+        emitConnectivity = listener;
+        return () => {};
+      });
+    });
+
+    test('the startup ad is kept for when internet comes back, and shows before the app', async () => {
+      let finishAd;
+      jest.spyOn(adService, 'waitForStartupAd').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finishAd = resolve;
+          })
+      );
+
+      const tree = await renderGate(makeStore());
+      // The offline screen is up (children), with the startup ad still available
+      expect(tree.root.findAllByType(Text)).toHaveLength(1);
+      expect(adService.initialize).not.toHaveBeenCalled();
+      expect(adService.endStartupAd).not.toHaveBeenCalled();
+
+      await act(async () => emitConnectivity(ONLINE));
+      expect(adService.initialize).toHaveBeenCalledTimes(1);
+      expect(adService.waitForStartupAd).toHaveBeenCalledTimes(1);
+      expect(tree.root.findAllByType(Text)).toHaveLength(0);
+
+      await act(async () => finishAd());
+      expect(tree.root.findAllByType(Text)).toHaveLength(1);
+      expect(adService.endStartupAd).toHaveBeenCalled();
+    });
+
+    test('Wi-Fi without working internet does not use up the startup ad', async () => {
+      jest.spyOn(adService, 'waitForStartupAd').mockResolvedValue();
+      await renderGate(makeStore());
+
+      await act(async () => emitConnectivity({ ...OFFLINE, isConnected: true }));
+      expect(adService.initialize).not.toHaveBeenCalled();
+      expect(adService.endStartupAd).not.toHaveBeenCalled();
+
+      await act(async () => emitConnectivity(ONLINE));
+      expect(adService.waitForStartupAd).toHaveBeenCalledTimes(1);
+    });
+
+    test('losing internet later in the session does not bring another startup ad', async () => {
+      jest.spyOn(adService, 'waitForStartupAd').mockResolvedValue();
+      const tree = await renderGate(makeStore());
+      await act(async () => emitConnectivity(ONLINE));
+      await act(async () => emitConnectivity(OFFLINE));
+      await act(async () => emitConnectivity(ONLINE));
+
+      expect(adService.waitForStartupAd).toHaveBeenCalledTimes(1);
+      expect(tree.root.findAllByType(Text)).toHaveLength(1);
+    });
+  });
 });

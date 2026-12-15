@@ -29,6 +29,8 @@ import AppCard from '../../../components/cards/AppCard';
 import AppIcon from '../../../components/common/AppIcon';
 import PrimaryButton from '../../../components/buttons/PrimaryButton';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 export const PUBLIC_PRIVACY_POLICY_URL =
   'https://varnicreations.blogspot.com/2026/11/loanpilot-privacy-policy.html';
@@ -197,6 +199,8 @@ export const PrivacyPolicyScreen = ({ navigation }) => {
             </AppText>
           </View>
         </AppCard>
+
+        <AdPlacement screen="profile" placementId={AD_PLACEMENTS.PRIVACY_NATIVE} adType="native" />
 
         {/* 3. Financial Information Handled */}
         <AppCard style={styles.sectionCard}>
@@ -394,6 +398,8 @@ export const PrivacyPolicyScreen = ({ navigation }) => {
             credentials, or private notes to crash diagnostic reports.
           </AppText>
         </AppCard>
+
+        <AdPlacement screen="profile" placementId={AD_PLACEMENTS.PRIVACY_NATIVE} adType="native" />
 
         {/* 8. Notifications */}
         <AppCard style={styles.sectionCard}>
@@ -616,6 +622,8 @@ export const PrivacyPolicyScreen = ({ navigation }) => {
           </AppText>
         </AppCard>
 
+        <AdPlacement screen="profile" placementId={AD_PLACEMENTS.PRIVACY_NATIVE} adType="native" />
+
         {/* 13. Data Retention & Deletion */}
         <AppCard style={styles.sectionCard}>
           <View style={styles.cardHeaderWithIcon}>
@@ -819,6 +827,8 @@ export const PrivacyPolicyScreen = ({ navigation }) => {
             within the app with an updated &quot;Last Updated&quot; date.
           </AppText>
         </AppCard>
+
+        <AdPlacement screen="profile" placementId={AD_PLACEMENTS.PRIVACY_NATIVE} adType="native" />
 
         {/* 18. Contact Us */}
         <AppCard style={styles.sectionCard}>

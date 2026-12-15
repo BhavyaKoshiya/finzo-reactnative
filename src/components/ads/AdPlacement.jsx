@@ -21,11 +21,10 @@ const NATIVE_AD_LOAD_TIMEOUT_MS = 10000;
 /**
  * Universal AdPlacement UI Wrapper Component.
  * Encapsulates single central decision pipeline (canShowAd) for:
- * 1. Financial workflow protection (100% ad-free on protected screens)
- * 2. Ad-Free entitlement check (suppresses ordinary ads if active)
- * 3. Internet connectivity check (suppresses ads if offline)
- * 4. Firebase RTDB configuration gating (checks screen & adType permission)
- * 5. Provider abstraction (renders active provider placement without screen knowing implementation details)
+ * 1. Ad-Free entitlement check (suppresses ordinary ads if active)
+ * 2. Internet connectivity check (suppresses ads if offline)
+ * 3. Firebase RTDB configuration gating (checks screen & adType permission)
+ * 4. Provider abstraction (renders active provider placement without screen knowing implementation details)
  */
 export const AdPlacement = ({
   screen,

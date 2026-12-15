@@ -15,6 +15,8 @@ import { Check, ShieldAlert, Scale, Bell } from 'lucide-react-native';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { LOAN_TYPE_OPTIONS } from '../constants/loanConstants';
 import { formatCurrency } from '../../../utils/financeFormatters';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 export const LoanProfileForm = ({
   form,
@@ -128,6 +130,8 @@ export const LoanProfileForm = ({
         )}
       </AppCard>
 
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_FORM_NATIVE} adType="native" />
+
       {/* SECTION 3: Financial Terms */}
       <AppCard style={styles.sectionCard}>
         <AppText variant="cardTitle" style={styles.sectionTitle}>
@@ -238,6 +242,8 @@ export const LoanProfileForm = ({
         </AppText>
       </AppCard>
 
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_FORM_NATIVE} adType="native" />
+
       {/* SECTION 5: Reminders & Preferences */}
       <AppCard style={styles.sectionCard}>
         <View style={styles.reminderTitleRow}>
@@ -311,6 +317,8 @@ export const LoanProfileForm = ({
           placeholder="Account number, branch details, etc."
         />
       </AppCard>
+
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_FORM_NATIVE} adType="native" />
 
       {/* SECTION 6: Primary Loan Toggle */}
       <AppCard style={styles.sectionCard}>

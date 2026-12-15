@@ -9,6 +9,8 @@ import AppIcon from '../../../components/common/AppIcon';
 import SecondaryButton from '../../../components/buttons/SecondaryButton';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import ROUTES from '../../../navigation/routes';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 export const LocalDataPrivacyScreen = ({ navigation }) => {
   const { currentTheme } = useAppTheme();
@@ -38,6 +40,8 @@ export const LocalDataPrivacyScreen = ({ navigation }) => {
             Information leaves your device only when you explicitly choose to export or share a report.
           </AppText>
         </AppCard>
+
+        <AdPlacement screen="profile" placementId={AD_PLACEMENTS.PRIVACY_NATIVE} adType="native" />
 
         {/* Section 1: Stays on Device */}
         <AppCard style={styles.sectionCard}>
@@ -71,6 +75,8 @@ export const LocalDataPrivacyScreen = ({ navigation }) => {
             <AppText variant="bodySmall">• Personal passwords or sensitive secrets</AppText>
           </View>
         </AppCard>
+
+        <AdPlacement screen="profile" placementId={AD_PLACEMENTS.PRIVACY_NATIVE} adType="native" />
 
         {/* Section 3: What Firebase is Used For */}
         <AppCard style={styles.sectionCard}>

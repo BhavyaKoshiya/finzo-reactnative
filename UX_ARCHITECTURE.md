@@ -49,14 +49,7 @@ Every list view features a branded empty state component containing:
 
 ---
 
-## 4. Financial Workflow Protection & Ad Boundaries
+## 4. Ad Boundaries
 
-To preserve user trust, sensitive financial tasks are **100% ad-free**:
-- `Add Loan` / `Edit Loan`
-- `Record Payment` / `Edit Payment` / `Delete Payment`
-- `Correct Balance`
-- `Prepayment Simulator` / `Payoff Planner`
-- `Loan Goals`
-- `Private Details` / `Private Notes`
-- `PDF Generation` & `PDF Export`
-- `Destructive Confirmations`
+Every online screen shows native ads, scaled to its length (see `AD_ARCHITECTURE.md` section 8). Ads sit between sections, never directly beside Save, Delete or Clear buttons.
+

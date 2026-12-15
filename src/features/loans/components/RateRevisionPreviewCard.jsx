@@ -6,7 +6,7 @@ import AppCard from '../../../components/cards/AppCard';
 import AppText from '../../../components/common/AppText';
 import AppIcon from '../../../components/common/AppIcon';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import { formatDateForDisplay } from '../../../utils/dateUtils';
+import { formatLoanDate } from '../utils/loanDateUtils';
 
 export const RateRevisionPreviewCard = ({
   loan,
@@ -132,7 +132,7 @@ export const RateRevisionPreviewCard = ({
           {revisionCount > 0 ? (
             <AppText variant="caption" color={currentTheme.textSecondary}>
               {revisionCount} revision{revisionCount > 1 ? 's' : ''} logged • Last on{' '}
-              {formatDateForDisplay(latestRevision.effectiveDate)}
+              {formatLoanDate(latestRevision.effectiveDate)}
             </AppText>
           ) : (
             <AppText variant="caption" color={currentTheme.textMuted}>

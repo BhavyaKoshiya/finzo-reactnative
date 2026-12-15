@@ -185,6 +185,7 @@ jest.mock('react-native-marketing-plugin', () => {
   return {
     __esModule: true,
     marketingPlugin: mockMarketingPlugin,
+    ConfigFetcher: { fetchData: jest.fn().mockResolvedValue(mockMarketingPlugin.adModel) },
     MarketingPlugin: {
       getInstance: () => mockMarketingPlugin,
     },

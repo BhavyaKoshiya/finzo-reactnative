@@ -2,6 +2,7 @@ import { useRef, useCallback } from 'react';
 import { BackHandler } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import adService from '../services/adService';
+import { markNavigationCounted } from '../services/ads/navigationAdGuard';
 import { AD_PLACEMENTS } from '../services/ads/adPlacementConstants';
 import { ROUTES } from '../navigation/routes';
 
@@ -44,6 +45,8 @@ export const useInterstitialAd = ({
       } catch (_err) {
         // Fail-safe: Always ensure navigation succeeds even if ad fails or throws
       } finally {
+        // This back press has had its opportunity; AppNavigator must not count it again
+        markNavigationCounted();
         if (typeof onDone === 'function') {
           onDone();
         } else if (typeof onCustomBack === 'function') {

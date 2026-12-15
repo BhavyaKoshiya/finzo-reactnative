@@ -5,7 +5,6 @@ import { normalizeAdTime } from './interstitialFrequencyService';
 import { AdEventType } from 'react-native-google-mobile-ads';
 import {
   marketingPlugin,
-  BannerAdView,
   NativeAdComponent,
   bannerAdManager,
   nativeAdManager,
@@ -14,6 +13,7 @@ import {
   MyAds,
   ConfigFetcher,
 } from 'react-native-marketing-plugin';
+import NativeBannerAd from '../../components/ads/NativeBannerAd';
 import logger from '../logger';
 import firebaseAnalyticsService from '../firebaseAnalyticsService';
 
@@ -218,44 +218,68 @@ export class MarketingAdProvider extends BaseAdProvider {
 
   // 1. BANNER AD API
   isBannerAvailable(_placementId) {
-    return Boolean(marketingPlugin.adModel?.isad && marketingPlugin.adModel?.isbannerenable);
+    // Banner slots are filled with native ads, so turning either format off empties them
+    return Boolean(marketingPlugin.adModel?.isbannerenable && this.isNativeAvailable(_placementId));
   }
 
   async loadBanner(_placementId) {
     return { success: this.isBannerAvailable(_placementId), provider: this.getType() };
   }
 
-  renderBanner({ placementId, style, onAdLoaded, onAdFailed } = {}) {
-    const model = marketingPlugin.adModel;
-    logger.info('[FAD] called', {
-      placementId,
-      isInitialized: this.isInitialized,
-      hasAdModel: !!model,
-      isad: model?.isad,
-      isbannerenable: model?.isbannerenable,
-      isadManger: model?.isadManger,
-      bannerAd: model?.bannerAd,
-      bannerAdPriority: JSON.stringify(model?.bannerAdPriority),
-      isBannerAvailable: this.isBannerAvailable(placementId),
-    });
-    if (!this.isBannerAvailable(placementId)) {
-      logger.warn('[FAD] BLOCKED: isBannerAvailable=false');
-      return null;
-    }
-    logger.info('[FAD] Rendering <BannerAdView>');
+  /**
+   * Banner slots show a native ad in a banner-shaped layout instead of a banner ad.
+   */
+  renderBanner({ placementId, onAdLoaded, onAdFailed } = {}) {
+    if (!this.isBannerAvailable(placementId)) return null;
+
+    const source = this._getNativeAdSource();
+    if (!source) return null;
+
     return (
-      <BannerAdView
+      <NativeBannerAd
         key={placementId}
-        onAdLoaded={() => {
-          logger.info('[FAD] ✅ BannerAdView onAdLoaded');
-          onAdLoaded?.();
-        }}
-        onAdFailed={(err) => {
-          logger.warn('[FAD] ❌ BannerAdView onAdFailed', { error: err });
-          onAdFailed?.(err);
-        }}
+        adUnitId={source.adUnitId}
+        requestOptions={this._getAdRequestOptions()}
+        onAdLoaded={onAdLoaded}
+        onAdFailed={onAdFailed}
+        onPaid={(paid) =>
+          firebaseAnalyticsService.logAdImpression({
+            format: 'native',
+            network: source.network,
+            adUnitId: source.adUnitId,
+            value: paid.value,
+            currency: paid.currencyCode,
+          })
+        }
       />
     );
+  }
+
+  /**
+   * First enabled Google network with a native ad unit, in the remote config's priority order.
+   * @returns {{ network: string, adUnitId: string } | null}
+   */
+  _getNativeAdSource() {
+    const model = marketingPlugin.adModel;
+    const adUnitIds = {
+      admob: model?.isadmobad ? model.admobnativeAd : null,
+      admanager: model?.isadManger ? model.nativeAd : null,
+    };
+    const priority = model?.nativeAdPriority ?? ['admob', 'admanager'];
+    const network = priority.find((name) => adUnitIds[name]);
+    return network ? { network, adUnitId: adUnitIds[network] } : null;
+  }
+
+  /** Same remote-config request options the plugin uses for its own ads (it doesn't export them). */
+  _getAdRequestOptions() {
+    const model = marketingPlugin.adModel;
+    const keywords = (model?.adKeywords ?? []).filter(
+      (keyword) => typeof keyword === 'string' && keyword.trim().length > 0
+    );
+    return {
+      requestNonPersonalizedAdsOnly: model?.npaOnly === true,
+      ...(keywords.length > 0 && { keywords }),
+    };
   }
 
   async destroyBanner(_placementId) {

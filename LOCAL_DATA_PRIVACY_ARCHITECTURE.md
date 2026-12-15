@@ -29,4 +29,3 @@ LoanPilot clearly distinguishes between **Financial User Records** and **Adverti
 
 - `MarketingAdProvider` receives strictly generic metadata (`placementId`, `adType`, `screen`).
 - No financial variables (principal, EMI, balance, interest rate, notes, account numbers) are ever passed across the advertising interface.
-- 15 core financial workflows remain completely ad-free and cannot be overridden by remote configuration.

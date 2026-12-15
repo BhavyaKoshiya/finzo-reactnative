@@ -13,45 +13,8 @@ export const AD_DECISION_REASONS = {
   COOLDOWN_ACTIVE: 'COOLDOWN_ACTIVE',
   SESSION_LIMIT_REACHED: 'SESSION_LIMIT_REACHED',
   REQUEST_ACTIVE: 'REQUEST_ACTIVE',
-  FINANCIAL_WORKFLOW: 'FINANCIAL_WORKFLOW',
   NO_PROVIDER: 'NO_PROVIDER',
   INVALID_CONFIGURATION: 'INVALID_CONFIGURATION',
-};
-
-/**
- * Central List of Protected Financial Workflow Screens.
- * These screens are ALWAYS 100% ad-free to protect user trust during sensitive tasks.
- */
-export const PROTECTED_FINANCIAL_SCREENS = [
-  'add_payment',
-  'edit_payment',
-  'delete_payment',
-  'correct_balance',
-  'add_loan',
-  'edit_loan',
-  'loan_private_details',
-  'loan_notes',
-  'add_rate_revision',
-  'edit_rate_revision',
-  'loan_prepayment_simulator',
-  'loan_payoff_planner',
-  'loan_goals',
-  'loan_goal_details',
-  'pdf_export',
-  'pdf_generation',
-  'local_data_privacy',
-];
-
-/**
- * Checks if a given screen name belongs to protected financial workflows.
- * @param {string} screen
- * @returns {boolean}
- */
-export const isProtectedScreen = (screen) => {
-  if (!screen || typeof screen !== 'string') return false;
-  // Route names are PascalCase ('AddPayment'); the list above is snake_case ('add_payment')
-  const normalized = screen.trim().replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
-  return PROTECTED_FINANCIAL_SCREENS.includes(normalized);
 };
 
 /**
@@ -86,22 +49,17 @@ export const canShowAd = (params = {}) => {
     return { allowed: false, reason: AD_DECISION_REASONS.INVALID_CONFIGURATION };
   }
 
-  // 1. FINANCIAL WORKFLOW PROTECTION (Highest priority for user trust)
-  if (screen && isProtectedScreen(screen)) {
-    return { allowed: false, reason: AD_DECISION_REASONS.FINANCIAL_WORKFLOW };
-  }
-
-  // 2. AD-FREE ENTITLEMENT CHECK (Ordinary ads suppressed when active)
+  // 1. AD-FREE ENTITLEMENT CHECK (Ordinary ads suppressed when active)
   if (isAdFree && adType !== 'rewarded') {
     return { allowed: false, reason: AD_DECISION_REASONS.AD_FREE_ACTIVE };
   }
 
-  // 3. CONNECTIVITY REQUIREMENT (Ads require internet connection)
+  // 2. CONNECTIVITY REQUIREMENT (Ads require internet connection)
   if (isOnline === false) {
     return { allowed: false, reason: AD_DECISION_REASONS.OFFLINE };
   }
 
-  // 4. REMOTE CONFIGURATION GATING
+  // 3. REMOTE CONFIGURATION GATING
   const adConfig = selectAdConfig(config);
   if (!adConfig) {
     return { allowed: false, reason: AD_DECISION_REASONS.INVALID_CONFIGURATION };
@@ -117,7 +75,7 @@ export const canShowAd = (params = {}) => {
     return { allowed: false, reason: AD_DECISION_REASONS.PLACEMENT_DISABLED };
   }
 
-  // 5. INTERSTITIAL FREQUENCY & THRESHOLD CHECKS
+  // 4. INTERSTITIAL FREQUENCY & THRESHOLD CHECKS
   if (adType === 'interstitial') {
     if (frequencyStatus.canShow === false) {
       if (frequencyStatus.reason === 'THRESHOLD_NOT_MET') {
@@ -136,7 +94,7 @@ export const canShowAd = (params = {}) => {
     }
   }
 
-  // 6. PROVIDER AVAILABILITY CHECK
+  // 5. PROVIDER AVAILABILITY CHECK
   if (provider) {
     if (typeof provider.isConfigured === 'function' && !provider.isConfigured()) {
       return { allowed: false, reason: AD_DECISION_REASONS.NO_PROVIDER };
@@ -160,7 +118,5 @@ export const canShowAd = (params = {}) => {
 
 export default {
   AD_DECISION_REASONS,
-  PROTECTED_FINANCIAL_SCREENS,
-  isProtectedScreen,
   canShowAd,
 };

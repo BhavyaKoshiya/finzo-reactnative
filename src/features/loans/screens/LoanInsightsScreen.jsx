@@ -36,6 +36,8 @@ import LoanGoalPreviewCard from '../components/LoanGoalPreviewCard';
 import { getLoanReportAdapter, generateAndShareReport } from '../../reports';
 import { formatCurrency } from '../../../utils/financeFormatters';
 import { ROUTES } from '../../../navigation/routes';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 export const LoanInsightsScreen = ({ route, navigation }) => {
   const { currentTheme, isDark } = useAppTheme();
@@ -285,6 +287,8 @@ export const LoanInsightsScreen = ({ route, navigation }) => {
         </View>
       </View>
 
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" />
+
       {/* 3. PAYOFF PROJECTION */}
       <AppCard style={styles.card}>
         <View style={styles.cardTitleRow}>
@@ -452,6 +456,8 @@ export const LoanInsightsScreen = ({ route, navigation }) => {
           </AppText>
         </View>
       </AppCard>
+
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" />
 
       {/* 5. PAYMENT ACTIVITY SUMMARY */}
       <AppCard style={styles.card}>
@@ -630,6 +636,8 @@ export const LoanInsightsScreen = ({ route, navigation }) => {
           </View>
         )}
       </AppCard>
+
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" />
 
       {/* 7. PAYOFF GOAL PREVIEW CARD */}
       <LoanGoalPreviewCard

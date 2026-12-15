@@ -39,6 +39,8 @@ import { createLoanPrivateDetails } from '../types/loanPrivateDetailsTypes';
 import { maskAccountReference } from '../utils/accountNumberMaskingUtils';
 import securePrivateStorageService from '../../../services/securePrivateStorageService';
 import { ROUTES } from '../../../navigation/routes';
+import AdPlacement from '../../../components/ads/AdPlacement';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 
 export const LoanPrivateDetailsScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
@@ -203,6 +205,8 @@ export const LoanPrivateDetailsScreen = ({ route, navigation }) => {
           </TouchableOpacity>
         </AppCard>
 
+        <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" />
+
         {/* Banking Security Warning */}
         <AppCard style={[styles.warningCard, { backgroundColor: currentTheme.warning + '15', borderColor: currentTheme.warning }]}>
           <View style={styles.warningHeader}>
@@ -314,6 +318,8 @@ export const LoanPrivateDetailsScreen = ({ route, navigation }) => {
                 <AppText variant="bodyMedium">{branchContact || 'Not specified'}</AppText>
               </View>
             </AppCard>
+
+            <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" />
 
             {/* Contacts & Officer Card */}
             <AppCard style={styles.infoCard}>

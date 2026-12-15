@@ -448,7 +448,7 @@ class AdService {
       provider: this.getProvider(),
     });
 
-    // If safety check fails (e.g. protected screen, offline, ad-free, disabled) -> return failed WITHOUT incrementing counter!
+    // If safety check fails (e.g. offline, ad-free, disabled) -> return failed WITHOUT incrementing counter!
     if (!basicDecision.allowed) {
       firebaseAnalyticsService.logInterstitialAdSuppressed({
         placementId,

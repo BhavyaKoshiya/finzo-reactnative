@@ -1,4 +1,4 @@
-import adDecisionEngine, { AD_DECISION_REASONS, PROTECTED_FINANCIAL_SCREENS } from '../ads/adDecisionEngine';
+import adDecisionEngine, { AD_DECISION_REASONS } from '../ads/adDecisionEngine';
 import { rewardedAdSessionManager, SESSION_STATES } from '../ads/rewardedAdSessionManager';
 import { adFrequencyService } from '../ads/adFrequencyService';
 import { adMetricsService } from '../ads/adMetricsService';
@@ -24,36 +24,6 @@ describe('Phase 17 — Monetization UX, Placement Optimization & Simulated Ad Ex
       enabled: true,
     },
   };
-
-  test('1. Protected Screens (100% Ad-Free): All financial workflows return FINANCIAL_WORKFLOW', () => {
-    const screensToTest = [
-      'add_payment',
-      'edit_payment',
-      'delete_payment',
-      'correct_balance',
-      'add_loan',
-      'edit_loan',
-      'loan_private_details',
-      'loan_notes',
-      'loan_prepayment_simulator',
-      'loan_payoff_planner',
-      'loan_goals',
-      'pdf_export',
-    ];
-
-    screensToTest.forEach((screen) => {
-      const decision = adDecisionEngine.canShowAd({
-        adType: 'banner',
-        screen,
-        isOnline: true,
-        isAdFree: false,
-        config: sampleConfig,
-      });
-
-      expect(decision.allowed).toBe(false);
-      expect(decision.reason).toBe(AD_DECISION_REASONS.FINANCIAL_WORKFLOW);
-    });
-  });
 
   test('2. Screen Placement Matrix: Allowed placements permit ads', () => {
     // Home banner
@@ -151,10 +121,10 @@ describe('Phase 17 — Monetization UX, Placement Optimization & Simulated Ad Ex
     const logs = adMetricsService.getDecisionLogs();
     expect(logs.length).toBeGreaterThanOrEqual(2);
 
-    // Latest log should be blocked by financial workflow
+    // Latest log: no placement is configured for this screen
     expect(logs[0].screen).toBe('add_payment');
     expect(logs[0].allowed).toBe(false);
-    expect(logs[0].reason).toBe(AD_DECISION_REASONS.FINANCIAL_WORKFLOW);
+    expect(logs[0].reason).toBe(AD_DECISION_REASONS.PLACEMENT_DISABLED);
   });
 
   test('5. Rewarded Session ID Security & Single Claim Lock', () => {

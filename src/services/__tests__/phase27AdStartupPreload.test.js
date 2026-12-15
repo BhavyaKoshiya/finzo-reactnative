@@ -9,7 +9,7 @@ import connectivityService from '../../services/connectivityService';
 import adService from '../../services/adService';
 import { MarketingAdProvider } from '../../services/ads/marketingAdProvider';
 import { interstitialFrequencyService } from '../../services/ads/interstitialFrequencyService';
-import adDecisionEngine, { isProtectedScreen } from '../../services/ads/adDecisionEngine';
+import adDecisionEngine from '../../services/ads/adDecisionEngine';
 import { AD_PLACEMENTS } from '../../services/ads/adPlacementConstants';
 import { realtimeConfigService } from '../../config/realtimeConfigService';
 import {
@@ -430,40 +430,6 @@ describe('Phase 27: Ad Startup Initialization & Preloading QA', () => {
       );
     });
 
-    test('5.2. Protected financial screens remain 100% ad-free and block interstitials', async () => {
-      const protectedScreens = [
-        'add_payment',
-        'edit_payment',
-        'delete_payment',
-        'correct_balance',
-        'add_loan',
-        'edit_loan',
-        'loan_private_details',
-        'loan_notes',
-        'loan_prepayment_simulator',
-        'loan_payoff_planner',
-        'loan_goals',
-        'loan_goal_details',
-        'pdf_export',
-        'pdf_generation',
-        'local_data_privacy',
-      ];
-
-      protectedScreens.forEach((screen) => {
-        expect(isProtectedScreen(screen)).toBe(true);
-
-        const decision = adDecisionEngine.canShowAd({
-          adType: 'interstitial',
-          screen,
-          isOnline: true,
-          isAdFree: false,
-        });
-
-        expect(decision.allowed).toBe(false);
-        expect(decision.reason).toBe('FINANCIAL_WORKFLOW');
-      });
-    });
-
     test('5.3. All 15 frozen ad placements are preserved exactly', () => {
       expect(Object.keys(AD_PLACEMENTS)).toEqual([
         'HOME_BANNER',
@@ -475,9 +441,13 @@ describe('Phase 27: Ad Startup Initialization & Preloading QA', () => {
         'MY_LOANS_BANNER',
         'LOAN_DETAILS_NATIVE',
         'LOAN_INSIGHTS_BANNER',
+        'LOAN_FORM_NATIVE',
+        'LOAN_LIST_NATIVE',
+        'LOAN_TOOLS_NATIVE',
         'PROFILE_BANNER',
         'PROFILE_NATIVE',
         'PROFILE_REWARDED',
+        'PRIVACY_NATIVE',
         'REWARDS_BANNER',
         'REWARDS_NATIVE',
         'REWARDS_REWARDED',

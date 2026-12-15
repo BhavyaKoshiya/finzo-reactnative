@@ -297,6 +297,12 @@ export const LoanDetailsScreen = ({ route, navigation }) => {
           onViewInsights={() => navigation.navigate(ROUTES.LOAN_INSIGHTS, { loanId: profile.id })}
         />
 
+        <AdPlacement
+          screen="loanDetails"
+          placementId={AD_PLACEMENTS.LOAN_DETAILS_NATIVE}
+          adType="native"
+        />
+
         {/* 4. PAYOFF GOAL PREVIEW */}
         <LoanGoalPreviewCard
           goal={activeGoal}

@@ -46,7 +46,6 @@ This document provides the definitive pre-release technical evaluation of the **
 ## 4. Network & Privacy Perimeter
 
 - **Firebase RTDB**: Consumes public configuration read-only at `/config`. Zero `.set()`, `.push()`, `.update()`, or `.remove()` calls exist in the codebase.
-- **Protected Screens**: 15 financial workflow screens are hard-coded as ad-free and cannot be overridden by remote configuration.
 - **Native Permissions**:
   - Android: `INTERNET`, `POST_NOTIFICATIONS` only.
   - iOS: Standard networking only. Zero tracking, camera, microphone, contacts, or location permissions.
