@@ -29,8 +29,8 @@ export const SimulatedNativeAd = ({
       style={[
         styles.card,
         {
-          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-          borderColor: isDark ? '#334155' : '#E2E8F0',
+          backgroundColor: currentTheme.background,
+          borderColor: currentTheme.border,
         },
         style,
       ]}

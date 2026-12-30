@@ -2,7 +2,7 @@ import React from 'react';
 import { BaseAdProvider } from './baseAdProvider';
 import { AD_PROVIDER_TYPES, AD_STATES } from './adProviderTypes';
 import { normalizeAdTime } from './interstitialFrequencyService';
-import { AdEventType } from 'react-native-google-mobile-ads';
+import { AdEventType, NativeMediaAspectRatio } from 'react-native-google-mobile-ads';
 import {
   marketingPlugin,
   NativeAdComponent,
@@ -13,6 +13,7 @@ import {
   MyAds,
   ConfigFetcher,
 } from 'react-native-marketing-plugin';
+import InlineNativeAd from '../../components/ads/InlineNativeAd';
 import NativeBannerAd from '../../components/ads/NativeBannerAd';
 import logger from '../logger';
 import firebaseAnalyticsService from '../firebaseAnalyticsService';
@@ -242,15 +243,7 @@ export class MarketingAdProvider extends BaseAdProvider {
         requestOptions={this._getAdRequestOptions()}
         onAdLoaded={onAdLoaded}
         onAdFailed={onAdFailed}
-        onPaid={(paid) =>
-          firebaseAnalyticsService.logAdImpression({
-            format: 'native',
-            network: source.network,
-            adUnitId: source.adUnitId,
-            value: paid.value,
-            currency: paid.currencyCode,
-          })
-        }
+        onPaid={(paid) => this._logNativeAdRevenue(source, paid)}
       />
     );
   }
@@ -268,6 +261,24 @@ export class MarketingAdProvider extends BaseAdProvider {
     const priority = model?.nativeAdPriority ?? ['admob', 'admanager'];
     const network = priority.find((name) => adUnitIds[name]);
     return network ? { network, adUnitId: adUnitIds[network] } : null;
+  }
+
+  /** Qureka house ads are drawn by the plugin; true when remote config ranks them above `network`. */
+  _isQurekaRankedAbove(network) {
+    const model = marketingPlugin.adModel;
+    const priority = model?.nativeAdPriority ?? [];
+    const qurekaRank = priority.indexOf('qureka');
+    return Boolean(model?.isqurekaads) && qurekaRank !== -1 && qurekaRank < priority.indexOf(network);
+  }
+
+  _logNativeAdRevenue(source, paid) {
+    return firebaseAnalyticsService.logAdImpression({
+      format: 'native',
+      network: source.network,
+      adUnitId: source.adUnitId,
+      value: paid.value,
+      currency: paid.currencyCode,
+    });
   }
 
   /** Same remote-config request options the plugin uses for its own ads (it doesn't export them). */
@@ -299,12 +310,33 @@ export class MarketingAdProvider extends BaseAdProvider {
     if (!this.isNativeAvailable(placementId)) {
       return null;
     }
+
+    const source = this._getNativeAdSource();
+    if (!source || this._isQurekaRankedAbove(source.network)) {
+      return (
+        <NativeAdComponent
+          key={placementId}
+          size={size}
+          onAdLoaded={onAdLoaded}
+          onAdFailed={onAdFailed}
+        />
+      );
+    }
+
+    const model = marketingPlugin.adModel;
     return (
-      <NativeAdComponent
+      <InlineNativeAd
         key={placementId}
-        size={size}
+        adUnitId={source.adUnitId}
+        requestOptions={{
+          ...this._getAdRequestOptions(),
+          aspectRatio: NativeMediaAspectRatio.ANY,
+        }}
+        ctaBackgroundColor={model.iscustomeads ? model.customButtoncolor : undefined}
+        ctaTextColor={model.iscustomeads ? model.customTextcolor : undefined}
         onAdLoaded={onAdLoaded}
         onAdFailed={onAdFailed}
+        onPaid={(paid) => this._logNativeAdRevenue(source, paid)}
       />
     );
   }

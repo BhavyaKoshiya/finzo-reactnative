@@ -1,27 +1,32 @@
 /* eslint-env jest */
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { NativeAd } from 'react-native-google-mobile-ads';
-import { marketingPlugin } from 'react-native-marketing-plugin';
+import { NativeAd, NativeAdView } from 'react-native-google-mobile-ads';
+import { marketingPlugin, NativeAdComponent } from 'react-native-marketing-plugin';
 import { MarketingAdProvider } from '../../../services/ads/marketingAdProvider';
+import { darkColors, lightColors } from '../../../theme/colors';
 import firebaseAnalyticsService from '../../../services/firebaseAnalyticsService';
 
 jest.mock('react-native-google-mobile-ads', () => ({
   AdEventType: {},
   NativeAd: { createForAdRequest: jest.fn() },
   NativeAdEventType: { PAID: 'paid' },
-  NativeAdView: ({ children }) => children,
+  NativeAdView: jest.fn(({ children }) => children),
+  NativeMediaAspectRatio: { ANY: 1 },
+  NativeMediaView: () => null,
   NativeAsset: ({ children }) => children,
   NativeAssetType: {},
 }));
 
 jest.mock('react-native-marketing-plugin', () => ({
   marketingPlugin: { adModel: null },
+  NativeAdComponent: () => null,
   resolveAdBadge: () => ({ text: 'Ad', backgroundColor: '#F4B400', textColor: '#1F1300' }),
 }));
 
+let mockTheme;
 jest.mock('../../../hooks/useAppTheme', () => ({
-  useAppTheme: () => ({ currentTheme: require('../../../theme/colors').lightColors }),
+  useAppTheme: () => ({ currentTheme: mockTheme }),
 }));
 
 const adModel = {
@@ -56,6 +61,7 @@ const renderBanner = async (props) => {
 describe('Banner slots filled with a native ad', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockTheme = lightColors;
     marketingPlugin.adModel = { ...adModel };
   });
 
@@ -120,5 +126,43 @@ describe('Banner slots filled with a native ad', () => {
   test.each(['isbannerenable', 'isnativeenable'])('turning off %s empties banner slots', (flag) => {
     marketingPlugin.adModel = { ...adModel, [flag]: false };
     expect(new MarketingAdProvider().renderBanner({ placementId: 'home_banner' })).toBeNull();
+  });
+});
+
+describe('Native ads follow the app theme', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockTheme = lightColors;
+    marketingPlugin.adModel = { ...adModel };
+  });
+
+  test.each(['renderBanner', 'renderNative'])(
+    '%s uses the app background in light and dark mode without reloading the ad',
+    async (method) => {
+      NativeAd.createForAdRequest.mockResolvedValue(makeAd());
+      const render = () => new MarketingAdProvider()[method]({ placementId: 'slot' });
+      const background = (tree) =>
+        StyleSheet.flatten(tree.root.findByType(NativeAdView).props.style).backgroundColor;
+
+      let tree;
+      await act(async () => {
+        tree = ReactTestRenderer.create(render());
+      });
+      expect(background(tree)).toBe(lightColors.background);
+
+      mockTheme = darkColors;
+      await act(async () => tree.update(render()));
+      expect(background(tree)).toBe(darkColors.background);
+      expect(NativeAd.createForAdRequest).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  test('Qureka ads are still drawn by the plugin when ranked first', () => {
+    marketingPlugin.adModel = {
+      ...adModel,
+      isqurekaads: true,
+      nativeAdPriority: ['qureka', 'admanager'],
+    };
+    expect(new MarketingAdProvider().renderNative({ placementId: 'slot' }).type).toBe(NativeAdComponent);
   });
 });

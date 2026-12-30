@@ -1,8 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import {
-  NativeAd,
-  NativeAdEventType,
   NativeAdView,
   NativeAsset,
   NativeAssetType,
@@ -10,44 +8,16 @@ import {
 import { resolveAdBadge } from 'react-native-marketing-plugin';
 import AppText from '../common/AppText';
 import { useAppTheme } from '../../hooks/useAppTheme';
+import { useNativeAd } from '../../hooks/useNativeAd';
 
 /**
  * Native ad laid out as a slim, full-width banner strip.
  * The "Ad" label is mandatory (Google's native ads policy) and shares the app-wide
  * badge settings of react-native-marketing-plugin. Renders nothing until an ad loads.
  */
-export const NativeBannerAd = ({ adUnitId, requestOptions, onAdLoaded, onAdFailed, onPaid }) => {
+export const NativeBannerAd = (adRequest) => {
   const { currentTheme } = useAppTheme();
-  const [nativeAd, setNativeAd] = useState(null);
-
-  // Parents pass inline callbacks; a new one must not trigger another ad request
-  const latest = useRef({});
-  latest.current = { requestOptions, onAdLoaded, onAdFailed, onPaid };
-
-  useEffect(() => {
-    let isMounted = true;
-    let loadedAd = null;
-
-    NativeAd.createForAdRequest(adUnitId, latest.current.requestOptions)
-      .then((ad) => {
-        if (!isMounted) {
-          ad.destroy();
-          return;
-        }
-        loadedAd = ad;
-        ad.addAdEventListener(NativeAdEventType.PAID, (paid) => latest.current.onPaid?.(paid));
-        setNativeAd(ad);
-        latest.current.onAdLoaded?.();
-      })
-      .catch((error) => {
-        if (isMounted) latest.current.onAdFailed?.(error);
-      });
-
-    return () => {
-      isMounted = false;
-      loadedAd?.destroy();
-    };
-  }, [adUnitId]);
+  const nativeAd = useNativeAd(adRequest);
 
   if (!nativeAd) return null;
 
@@ -58,7 +28,7 @@ export const NativeBannerAd = ({ adUnitId, requestOptions, onAdLoaded, onAdFaile
       nativeAd={nativeAd}
       style={[
         styles.container,
-        { backgroundColor: currentTheme.surfaceSubtle, borderColor: currentTheme.border },
+        { backgroundColor: currentTheme.background, borderColor: currentTheme.border },
       ]}
     >
       <View style={styles.row}>
