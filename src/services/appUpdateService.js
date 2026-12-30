@@ -1,6 +1,5 @@
 import DeviceInfo from 'react-native-device-info';
 import { realtimeConfigService } from '../config/realtimeConfigService';
-import logger from './logger';
 import log from './logger';
 
 /**
@@ -92,7 +91,7 @@ class AppUpdateService {
       }
     } catch (err) {
       if (__DEV__) {
-        logger.warn('AppUpdateService.getInstalledVersion fallback used', {
+        log.warn('AppUpdateService.getInstalledVersion fallback used', {
           error: err?.message,
         });
       }
@@ -121,7 +120,7 @@ class AppUpdateService {
     const rawConfig =
       options.config !== undefined && options.config !== null
         ? options.config
-        : (realtimeConfigService.getConfig()?.appUpdate || null);
+        : realtimeConfigService.getConfig()?.appUpdate || null;
     const installedVersion =
       options.installedVersion || this.getInstalledVersion();
 
