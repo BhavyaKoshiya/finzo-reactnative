@@ -4702,7 +4702,7 @@ __metadata:
     react-native-keychain: ^10.0.0
     react-native-linear-gradient: ^2.8.3
     react-native-logs: ^5.6.0
-    react-native-marketing-plugin: 0.6.0
+    react-native-marketing-plugin: 0.7.0
     react-native-reanimated: ^4.9.0
     react-native-safe-area-context: ^5.11.1
     react-native-screens: ^4.31.0
@@ -9825,9 +9825,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-marketing-plugin@npm:0.6.0":
-  version: 0.6.0
-  resolution: "react-native-marketing-plugin@npm:0.6.0"
+"react-native-marketing-plugin@npm:0.7.0":
+  version: 0.7.0
+  resolution: "react-native-marketing-plugin@npm:0.7.0"
   dependencies:
     react-native-device-info: ^15.0.2
     react-native-google-mobile-ads: ^16.0.2
@@ -9836,7 +9836,7 @@ __metadata:
     react-native: "*"
     react-native-device-info: ">=11.0.0"
     react-native-google-mobile-ads: ">=16.0.2"
-  checksum: 9148a86c68e170a346133fc9875bbc4a240324bcd2985a18a6e081f1807eae5d73f2ff0b30ca4c8ecf4ae663e52a604be26a979cb43a9750b07376ad7e8b6415
+  checksum: c9a437f91569713336ae3b55e58cfcdf0596aa97ca324a361dcc0df89ea1465206d81b3a5e2926c912929fa4e0669b9762c2ce3e97319dd54fe77414facaec55
   languageName: node
   linkType: hard
 
