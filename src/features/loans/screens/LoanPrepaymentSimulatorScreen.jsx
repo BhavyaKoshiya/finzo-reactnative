@@ -182,7 +182,7 @@ export const LoanPrepaymentSimulatorScreen = ({ route, navigation }) => {
         </View>
 
         <AppText variant="screenTitle" color={currentTheme.textPrimary} style={styles.outstandingAmount}>
-          {formatCurrency(simulation?.before?.outstandingBalance || 0)}
+          {formatCurrency(simulation?.before?.outstandingBalance ?? loan.currentOutstandingPrincipal)}
         </AppText>
 
         <View style={[styles.metricsStrip, { borderColor: currentTheme.border }]}>
@@ -203,7 +203,7 @@ export const LoanPrepaymentSimulatorScreen = ({ route, navigation }) => {
           <View style={styles.metricItem}>
             <AppText variant="caption" color={currentTheme.textSecondary}>Remaining</AppText>
             <AppText variant="bodyMedium" style={{ fontWeight: '700' }}>
-              {simulation?.before?.remainingMonths || loan.remainingTenureMonths} mo
+              {simulation?.before ? `${simulation.before.remainingMonths} mo` : 'N/A'}
             </AppText>
           </View>
         </View>
@@ -295,6 +295,14 @@ export const LoanPrepaymentSimulatorScreen = ({ route, navigation }) => {
           </TouchableOpacity>
         </View>
       </AppCard>
+
+      {simulation && !simulation.success && (
+        <AppCard>
+          <AppText variant="bodySmall" color={currentTheme.error}>
+            {simulation.errors[0]?.message}
+          </AppText>
+        </AppCard>
+      )}
 
       {/* Simulation Result Hero Card */}
       {simulation && simulation.success && (

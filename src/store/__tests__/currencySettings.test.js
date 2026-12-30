@@ -44,7 +44,7 @@ describe('currency settings', () => {
 
 describe('persist migration to multi-currency', () => {
   test('installs from before multi-currency keep INR and skip detection and the card', () => {
-    expect(PERSIST_VERSION).toBe(3);
+    expect(PERSIST_VERSION).toBe(4);
     const upgraded = migrations[3]({ settings: { themeMode: 'dark', currency: 'INR' }, _persist: { version: 2 } });
     expect(upgraded.settings).toMatchObject({
       themeMode: 'dark',

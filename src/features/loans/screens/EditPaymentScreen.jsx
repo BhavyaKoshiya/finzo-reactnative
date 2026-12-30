@@ -1,22 +1,17 @@
-import { View, StyleSheet, Alert } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { ArrowLeft, Trash2 } from 'lucide-react-native';
 import ScreenContainer from '../../../components/containers/ScreenContainer';
 import AppHeader from '../../../components/navigation/AppHeader';
 import AppText from '../../../components/common/AppText';
-import { selectLoanProfileById, updateLoanProfile } from '../../../store/slices/loanProfilesSlice';
-import {
-  selectLoanPaymentById,
-  selectPaymentsForLoan,
-  updatePayment,
-  updateLoanPaymentsForLoan,
-  deleteLoanPaymentWithRecalculation,
-} from '../../../store/slices/loanPaymentsSlice';
+import { selectLoanProfileById } from '../../../store/slices/loanProfilesSlice';
+import { selectLoanPaymentById, selectPaymentsForLoan } from '../../../store/slices/loanPaymentsSlice';
+import { selectRateRevisionsByLoanId } from '../../../store/slices/loanRateRevisionsSlice';
+import { deleteLoanPaymentWithRecalculation, saveLoanPayment } from '../../../store/thunks/loanLedgerThunks';
 import { useLoanPaymentForm } from '../hooks/useLoanPaymentForm';
 import LoanPaymentForm from '../components/LoanPaymentForm';
-import { PAYMENT_TYPES } from '../constants/loanPaymentConstants';
-import { recalculateLoanBalanceFromPayments } from '../utils/paymentBalanceUtils';
-import { applyPrepaymentStrategy } from '../utils/applyPrepaymentStrategy';
+import { describeTermsChange } from '../utils/loanTermsMessages';
+import AppAlert from '../../../services/appAlert';
 
 export const EditPaymentScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
@@ -25,6 +20,7 @@ export const EditPaymentScreen = ({ route, navigation }) => {
   const existingPayment = useSelector((state) => selectLoanPaymentById(state, paymentId));
   const loan = useSelector((state) => selectLoanProfileById(state, existingPayment?.loanId));
   const payments = useSelector((state) => selectPaymentsForLoan(state, loan?.id));
+  const rateRevisions = useSelector((state) => selectRateRevisionsByLoanId(state, loan?.id));
 
   const form = useLoanPaymentForm({
     initialValues: existingPayment || {},
@@ -33,6 +29,7 @@ export const EditPaymentScreen = ({ route, navigation }) => {
     setEmiAmount: loan?.emiAmount || 0,
     loan,
     payments,
+    rateRevisions,
   });
 
   if (!existingPayment || !loan) {
@@ -55,55 +52,14 @@ export const EditPaymentScreen = ({ route, navigation }) => {
   const handleUpdatePayment = () => {
     if (!form.validate()) return;
 
-    const payload = form.getPaymentPayload();
-    dispatch(updatePayment(payload));
+    const plan = dispatch(saveLoanPayment({ loanId: loan.id, payment: form.getPaymentPayload() }));
 
-    // Replay full ledger replacing updated payment
-    const updatedAllPayments = payments.map((p) => (p.id === payload.id ? payload : p));
-    const { finalEstimatedBalance, updatedPayments } = recalculateLoanBalanceFromPayments({
-      loan,
-      payments: updatedAllPayments,
-    });
-
-    if (updatedPayments.length > 0) {
-      dispatch(updateLoanPaymentsForLoan({ loanId: loan.id, payments: updatedPayments }));
-    }
-
-    const resolvedNewBalance = payload.balanceSource === 'bank_confirmed' && payload.actualClosingBalance !== null
-      ? payload.actualClosingBalance
-      : finalEstimatedBalance;
-
-    // Apply prepayment strategy updates if prepayment
-    let strategyUpdates = {};
-    if (payload.paymentType === PAYMENT_TYPES.PREPAYMENT && payload.prepaymentStrategy) {
-      strategyUpdates = applyPrepaymentStrategy({
-        loan,
-        newBalance: resolvedNewBalance,
-        strategy: payload.prepaymentStrategy,
-        exactNewEmi: payload.exactNewEmi,
-        exactNewTenureMonths: payload.exactNewTenureMonths,
-      });
-    }
-
-    dispatch(
-      updateLoanProfile({
-        id: loan.id,
-        currentOutstandingPrincipal: resolvedNewBalance,
-        userConfirmedBalance: payload.balanceSource === 'bank_confirmed' && payload.actualClosingBalance !== null
-          ? payload.actualClosingBalance
-          : loan.userConfirmedBalance,
-        balanceSource: payload.balanceSource,
-        lastBalanceConfirmationDate: payload.balanceSource === 'bank_confirmed' ? payload.paymentDate : loan.lastBalanceConfirmationDate,
-        ...strategyUpdates,
-      })
-    );
-
-    Alert.alert('Payment Updated', 'Payment record updated successfully.');
+    AppAlert.success('Payment Updated', ['Payment record updated successfully.', describeTermsChange(plan)].filter(Boolean).join('\n'));
     navigation.goBack();
   };
 
   const handleDeletePayment = () => {
-    Alert.alert(
+    AppAlert.alert(
       'Delete Payment?',
       'This will remove the payment from your loan history and recalculate the estimated outstanding balance.',
       [
@@ -112,8 +68,8 @@ export const EditPaymentScreen = ({ route, navigation }) => {
           text: 'Delete Payment',
           style: 'destructive',
           onPress: () => {
-            dispatch(deleteLoanPaymentWithRecalculation({ paymentId: existingPayment.id, loan }));
-            Alert.alert('Payment Deleted', 'Payment deleted and balance recalculated.');
+            const plan = dispatch(deleteLoanPaymentWithRecalculation({ paymentId: existingPayment.id, loan }));
+            AppAlert.success('Payment Deleted', ['Payment deleted and balance recalculated.', describeTermsChange(plan)].filter(Boolean).join('\n'));
             navigation.goBack();
           },
         },

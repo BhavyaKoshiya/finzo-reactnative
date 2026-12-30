@@ -1,11 +1,37 @@
 import { toDecimal } from '../../../calculations/core/decimal';
 import { roundCurrency } from '../../../calculations/core/rounding';
+import { formatCurrency } from '../../../utils/financeFormatters';
 import { getCurrentLoanBalance } from './paymentBalanceUtils';
 import { BALANCE_SOURCES } from '../constants/loanPaymentConstants';
+
+/** Longest schedule LoanPilot projects (50 years). */
+export const MAX_SCHEDULE_MONTHS = 600;
 
 export const SIMULATION_STRATEGIES = {
   REDUCE_TENURE: 'reduce_tenure',
   REDUCE_EMI: 'reduce_emi',
+};
+
+// Banks round the EMI to a whole amount, so it can be up to this much too low each month
+const EMI_ROUNDING = 0.5;
+
+/**
+ * Whether what is left of a loan after a payment only comes from the rounding of its EMI. Banks
+ * add it to the last EMI, so it is not another month: 50 lakh at 8.5% over 240 months has an EMI
+ * of 43,391 instead of 43,391.16, which leaves about 100 after the 240th.
+ * @param {Object} params
+ * @param {number} params.balance - Balance left after the payment
+ * @param {number} params.monthlyRate - Monthly interest rate as a fraction
+ * @param {number} params.monthlyEmi - Monthly payment amount
+ * @param {number} params.months - Payments made so far
+ * @returns {boolean}
+ */
+export const isRoundingRemainder = ({ balance, monthlyRate, monthlyEmi, months }) => {
+  if (balance > monthlyEmi / 2) return false;
+  const paymentsWithInterest = monthlyRate > 0
+    ? (Math.pow(1 + monthlyRate, months) - 1) / monthlyRate
+    : months;
+  return balance <= EMI_ROUNDING * paymentsWithInterest;
 };
 
 /**
@@ -17,7 +43,7 @@ export const SIMULATION_STRATEGIES = {
  * @param {number} [params.maxMonths=600] - Safety max iteration ceiling
  * @returns {{ months: number, totalInterest: number, warning: string|null }}
  */
-export const simulateSchedule = ({ balance, annualRate, monthlyEmi, maxMonths = 600 }) => {
+export const simulateSchedule = ({ balance, annualRate, monthlyEmi, maxMonths = MAX_SCHEDULE_MONTHS }) => {
   if (balance <= 0) {
     return { months: 0, totalInterest: 0, warning: null };
   }
@@ -32,8 +58,10 @@ export const simulateSchedule = ({ balance, annualRate, monthlyEmi, maxMonths = 
     if (emi <= 0) {
       return { months: maxMonths, totalInterest: 0, warning: 'EMI is zero or negative.' };
     }
-    const calcMonths = Math.ceil(runningBalance.dividedBy(emi).toNumber());
-    return { months: calcMonths, totalInterest: 0, warning: null };
+    const fullMonths = runningBalance.dividedBy(emi).floor().toNumber();
+    const remainder = runningBalance.minus(toDecimal(emi).times(fullMonths)).toNumber();
+    const isPaidOff = isRoundingRemainder({ balance: remainder, monthlyRate: 0, monthlyEmi: emi, months: fullMonths });
+    return { months: isPaidOff ? fullMonths : fullMonths + 1, totalInterest: 0, warning: null };
   }
 
   const monthlyRate = toDecimal(rate).dividedBy(12).dividedBy(100);
@@ -56,7 +84,12 @@ export const simulateSchedule = ({ balance, annualRate, monthlyEmi, maxMonths = 
     const principal = payment.minus(interest);
     runningBalance = runningBalance.minus(principal);
 
-    if (runningBalance.lessThan(0.01)) {
+    if (isRoundingRemainder({
+      balance: runningBalance.toNumber(),
+      monthlyRate: monthlyRate.toNumber(),
+      monthlyEmi: emi,
+      months,
+    })) {
       runningBalance = toDecimal(0);
     }
   }
@@ -64,7 +97,7 @@ export const simulateSchedule = ({ balance, annualRate, monthlyEmi, maxMonths = 
   return {
     months,
     totalInterest: roundCurrency(totalInterest),
-    warning: months >= maxMonths ? 'Simulation limit reached.' : null,
+    warning: runningBalance.greaterThan(0) ? 'Simulation limit reached.' : null,
   };
 };
 
@@ -89,7 +122,7 @@ export const resolveRemainingTenureMonths = (loan, balance = null) => {
       balance: openingBalance,
       annualRate: loan.annualInterestRate,
       monthlyEmi: emi,
-      maxMonths: 600,
+      maxMonths: MAX_SCHEDULE_MONTHS,
     });
     if (!schedule.warning && schedule.months > 0) {
       return schedule.months;
@@ -167,7 +200,6 @@ export const simulateLoanPrepayment = ({
   const currentBalance = balanceState.currentBalance;
   const annualRate = Number(loan.annualInterestRate) || 0;
   const currentEmi = Number(loan.emiAmount) || 0;
-  const remainingTenureMonths = Math.max(1, Number(loan.remainingTenureMonths) || 1);
 
   if (currentBalance <= 0) {
     return {
@@ -207,12 +239,19 @@ export const simulateLoanPrepayment = ({
     balance: currentBalance,
     annualRate,
     monthlyEmi: currentEmi,
-    maxMonths: Math.max(remainingTenureMonths * 2, 360),
+    maxMonths: MAX_SCHEDULE_MONTHS,
   });
 
-  const baselineMonths = baselineSchedule.warning && baselineSchedule.warning.includes('cover')
-    ? remainingTenureMonths
-    : (baselineSchedule.months || remainingTenureMonths);
+  // Without a payoff date for the current EMI there is nothing to compare a prepayment with
+  if (baselineSchedule.warning && prepayNum < currentBalance) {
+    const monthlyInterest = roundCurrency(toDecimal(currentBalance).times(annualRate).dividedBy(1200));
+    const message = currentEmi <= monthlyInterest
+      ? `Your EMI of ${formatCurrency(currentEmi)} does not cover the monthly interest of ${formatCurrency(monthlyInterest)}, so this loan would never be paid off. Check the EMI and interest rate of this loan.`
+      : 'At the current EMI this loan would take more than 50 years to pay off. Check the EMI and interest rate of this loan.';
+    return { success: false, data: null, errors: [{ field: 'emiAmount', message }] };
+  }
+
+  const baselineMonths = baselineSchedule.warning ? 0 : baselineSchedule.months;
   const baselineInterest = baselineSchedule.totalInterest;
 
   // 3. Handle Prepayment >= Current Outstanding (Full Payoff)
@@ -245,7 +284,7 @@ export const simulateLoanPrepayment = ({
         balanceSource: balanceState.balanceSource,
         isBankConfirmed: balanceState.isBankConfirmed,
       },
-      warning: prepayNum > currentBalance ? 'Prepayment exceeds current outstanding balance.' : null,
+      warning: prepayNum > currentBalance ? 'Prepayment exceeds current outstanding balance.' : baselineSchedule.warning,
     };
   }
 

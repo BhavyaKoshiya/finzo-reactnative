@@ -7,7 +7,6 @@ import loanProfilesReducer, {
 import loanPaymentsReducer, {
   addPayment,
   deletePayment,
-  deleteLoanPaymentWithRecalculation,
 } from '../../../store/slices/loanPaymentsSlice';
 import { createLoanProfile } from '../types/loanProfileTypes';
 import { createLoanPayment } from '../types/loanPaymentTypes';
@@ -84,10 +83,10 @@ describe('LoanPilot Loan Ledger Hardening Tests', () => {
       const pay = createLoanPayment({ id: 'p1', loanId: baseLoan.id, amount: 20000, paymentDate: '2026-08-01', paymentType: PAYMENT_TYPES.REGULAR_EMI });
       const { finalEstimatedBalance, updatedPayments } = recalculateLoanBalanceFromPayments({ loan: baseLoan, payments: [pay] });
 
-      // 10,00,000 @ 8.5% -> Int: round(1000000 * 0.085/12) = 7083, Prin: 12917, Bal: 987083
-      expect(updatedPayments[0].interestAmount).toBe(7083);
-      expect(updatedPayments[0].principalAmount).toBe(12917);
-      expect(finalEstimatedBalance).toBe(987083);
+      // 10,00,000 @ 8.5% -> Int: 1000000 * 0.085/12 = 7083.33, Prin: 12916.67, Bal: 987083.33
+      expect(updatedPayments[0].interestAmount).toBe(7083.33);
+      expect(updatedPayments[0].principalAmount).toBe(12916.67);
+      expect(finalEstimatedBalance).toBe(987083.33);
     });
 
     test('2. Chronological sorting orders by date asc, createdAt asc, id asc', () => {

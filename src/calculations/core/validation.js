@@ -12,6 +12,20 @@ export const ERROR_CODES = {
   INVALID_DURATION: 'INVALID_DURATION',
 };
 
+/** Upper limits for calculators without tighter ones of their own. */
+export const INPUT_LIMITS = {
+  AMOUNT: 1000000000000,
+  RATE: 100,
+  YEARS: 100,
+};
+
+/** Error for inputs that are fine on their own but give a number too large to show. */
+export const createTooLargeError = (field) => ({
+  field,
+  code: ERROR_CODES.ABOVE_MAXIMUM,
+  message: 'The result is too large to show. Please check the values.',
+});
+
 /**
  * Normalizes input strings (removes ₹, commas, whitespace) into numeric value.
  * @param {string|number} input
@@ -29,7 +43,8 @@ export const normalizeNumberInput = (input) => {
     if (cleaned === '' || !isDecimalValue(cleaned)) {
       return null;
     }
-    return decimalToNumber(toDecimal(cleaned));
+    const num = decimalToNumber(toDecimal(cleaned));
+    return isFinite(num) ? num : null;
   }
   return null;
 };

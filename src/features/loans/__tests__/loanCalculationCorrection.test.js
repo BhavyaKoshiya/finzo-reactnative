@@ -25,8 +25,8 @@ describe('LoanPilot Loan Balance & Payment Calculation Correction Tests', () => 
 
   // 2. EMI split into interest/principal
   test('2. EMI payment splits correctly into estimated interest and principal reduction', () => {
-    // Opening: 7,42,500 @ 8.5% p.a. (Monthly Interest = round(742500 * (0.085/12)) = 5259)
-    // EMI = 21450 -> Principal = 16191, New Estimated = 726309
+    // Opening: 7,42,500 @ 8.5% p.a. (Monthly Interest = 742500 * (0.085/12) = 5259.38)
+    // EMI = 21450 -> Principal = 16190.62, New Estimated = 726309.38
     const res = calculateEmiBreakdown({
       currentOutstanding: 742500,
       annualInterestRate: 8.5,
@@ -34,9 +34,9 @@ describe('LoanPilot Loan Balance & Payment Calculation Correction Tests', () => 
       paymentType: PAYMENT_TYPES.REGULAR_EMI,
     });
 
-    expect(res.interestPaid).toBe(5259);
-    expect(res.principalPaid).toBe(16191);
-    expect(res.newOutstanding).toBe(726309);
+    expect(res.interestPaid).toBe(5259.38);
+    expect(res.principalPaid).toBe(16190.62);
+    expect(res.newOutstanding).toBe(726309.38);
   });
 
   // 3. Custom payment
@@ -48,9 +48,9 @@ describe('LoanPilot Loan Balance & Payment Calculation Correction Tests', () => 
       paymentType: PAYMENT_TYPES.CUSTOM_PAYMENT,
     });
 
-    expect(res.interestPaid).toBe(5259);
-    expect(res.principalPaid).toBe(19741);
-    expect(res.newOutstanding).toBe(722759);
+    expect(res.interestPaid).toBe(5259.38);
+    expect(res.principalPaid).toBe(19740.62);
+    expect(res.newOutstanding).toBe(722759.38);
   });
 
   // 4. Prepayment
@@ -140,9 +140,9 @@ describe('LoanPilot Loan Balance & Payment Calculation Correction Tests', () => 
       paymentType: PAYMENT_TYPES.REGULAR_EMI,
     });
 
-    expect(res.interestPaid).toBe(5143);
-    expect(res.principalPaid).toBe(16307);
-    expect(res.newOutstanding).toBe(709743);
+    expect(res.interestPaid).toBe(5142.85);
+    expect(res.principalPaid).toBe(16307.15);
+    expect(res.newOutstanding).toBe(709742.85);
   });
 
   // 12. Historical payment remains unchanged after correction
@@ -205,8 +205,8 @@ describe('LoanPilot Loan Balance & Payment Calculation Correction Tests', () => 
       });
     }
 
-    expect(p1.newOutstanding).toBe(726309);
-    expect(p2.newOutstanding).toBe(710004);
+    expect(p1.newOutstanding).toBe(726309.38);
+    expect(p2.newOutstanding).toBe(710004.07);
   });
 
   // 17. Multiple loans have isolated payment histories

@@ -1,3 +1,5 @@
+import { toLocalDateString } from '../utils/loanDateUtils';
+
 export const RATE_ADJUSTMENT_STRATEGIES = {
   ADJUST_EMI: 'adjust_emi', // Keep tenure same, adjust monthly EMI (default in Indian banking)
   ADJUST_TENURE: 'adjust_tenure', // Keep EMI same, adjust remaining tenure
@@ -29,7 +31,7 @@ export const createRateRevision = ({
   loanId = '',
   previousRate = 0,
   newRate = 0,
-  effectiveDate = new Date().toISOString().split('T')[0],
+  effectiveDate = toLocalDateString(),
   adjustmentStrategy = RATE_ADJUSTMENT_STRATEGIES.ADJUST_EMI,
   calculatedNewEmi = null,
   calculatedNewTenureMonths = null,

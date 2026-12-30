@@ -82,11 +82,16 @@ export const calculateFDGrowthSchedule = (
   const years = normalizeNumberInput(tenureYears);
   if (isNaN(years) || years <= 0) return [];
 
-  const totalPeriods = Math.max(1, Math.round(years * nTimesPerYear));
+  // Deposits rarely end exactly on a compounding date: a shorter last row covers the rest, so the
+  // table always ends at the maturity amount
+  const exactPeriods = years * nTimesPerYear;
+  const fullPeriods = Math.floor(exactPeriods + 1e-6);
+  const hasPartialPeriod = exactPeriods - fullPeriods > 1e-6;
+  const totalPeriods = fullPeriods + (hasPartialPeriod ? 1 : 0);
   const schedule = [];
 
   for (let period = 1; period <= totalPeriods; period++) {
-    const periodYears = period / nTimesPerYear;
+    const periodYears = period === totalPeriods ? years : period / nTimesPerYear;
     const result = calculateFD(principal, annualInterestRate, periodYears, compoundingFrequency);
     if (result.success) {
       schedule.push({

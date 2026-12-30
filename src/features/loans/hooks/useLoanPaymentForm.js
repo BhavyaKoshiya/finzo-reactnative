@@ -1,9 +1,10 @@
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
+import { differenceInCalendarDays } from 'date-fns';
 import { validateLoanPaymentInput } from '../utils/loanPaymentValidation';
 import { createLoanPayment } from '../types/loanPaymentTypes';
 import { PAYMENT_TYPES, BALANCE_SOURCES, PREPAYMENT_STRATEGIES } from '../constants/loanPaymentConstants';
-import { calculateEmiBreakdown } from '../utils/loanBalanceUtils';
 import { createPaymentPreview } from '../utils/paymentBalanceUtils';
+import { parseLocalDateStr, toLocalDateString } from '../utils/loanDateUtils';
 
 export const useLoanPaymentForm = ({
   initialValues = {},
@@ -12,6 +13,7 @@ export const useLoanPaymentForm = ({
   setEmiAmount = 0,
   loan = null,
   payments = [],
+  rateRevisions = [],
 } = {}) => {
   const isEditMode = Boolean(initialValues && initialValues.id);
 
@@ -45,16 +47,12 @@ export const useLoanPaymentForm = ({
       ? String(initialValues.exactNewTenureMonths)
       : ''
   );
-  const [paymentDate, setPaymentDate] = useState(initialValues.paymentDate || new Date().toISOString().split('T')[0]);
+  const [paymentDate, setPaymentDate] = useState(initialValues.paymentDate || toLocalDateString());
   const [dueDate, setDueDate] = useState(initialValues.dueDate || '');
 
-  // Actual bank statement values (optional)
-  const [actualInterest, setActualInterest] = useState(
-    initialValues.interestAmount !== undefined && initialValues.interestAmount !== null ? initialValues.interestAmount : ''
-  );
-  const [actualPrincipal, setActualPrincipal] = useState(
-    initialValues.principalAmount !== undefined && initialValues.principalAmount !== null ? initialValues.principalAmount : ''
-  );
+  // Actual bank statement values (optional). LoanPilot's own estimates never go in here.
+  const [actualInterest, setActualInterest] = useState(initialValues.actualInterest ?? '');
+  const [actualPrincipal, setActualPrincipal] = useState(initialValues.actualPrincipal ?? '');
   const [actualClosingBalance, setActualClosingBalance] = useState(
     initialValues.actualClosingBalance !== undefined && initialValues.actualClosingBalance !== null ? initialValues.actualClosingBalance : ''
   );
@@ -62,8 +60,6 @@ export const useLoanPaymentForm = ({
     initialValues.balanceSource === BALANCE_SOURCES.BANK_CONFIRMED
   );
 
-  const [principalAmount, setPrincipalAmount] = useState(initialValues.principalAmount !== undefined && initialValues.principalAmount !== null ? initialValues.principalAmount : '');
-  const [interestAmount, setInterestAmount] = useState(initialValues.interestAmount !== undefined && initialValues.interestAmount !== null ? initialValues.interestAmount : '');
   const [feesAmount, setFeesAmount] = useState(
     initialValues.feesAmount !== undefined && initialValues.feesAmount !== null
       ? initialValues.feesAmount
@@ -84,10 +80,7 @@ export const useLoanPaymentForm = ({
       return { isLate: false, daysLate: 0 };
     }
     try {
-      const dDue = new Date(dueDate);
-      const dPay = new Date(paymentDate);
-      const diffMs = dPay.getTime() - dDue.getTime();
-      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+      const diffDays = differenceInCalendarDays(parseLocalDateStr(paymentDate), parseLocalDateStr(dueDate));
       return {
         isLate: diffDays > 0,
         daysLate: Math.max(0, diffDays),
@@ -108,200 +101,113 @@ export const useLoanPaymentForm = ({
     setPenaltyAmount(val);
   };
 
-  const [balanceUpdated, setBalanceUpdated] = useState(
-    initialValues.balanceUpdated !== undefined ? initialValues.balanceUpdated : true
-  );
-
-  const [outstandingBefore, setOutstandingBefore] = useState(
-    initialValues.outstandingBefore !== undefined && initialValues.outstandingBefore !== null
-      ? initialValues.outstandingBefore
-      : currentLoanOutstanding
-  );
-
-  const initialBreakdown = calculateEmiBreakdown({
-    currentOutstanding: currentLoanOutstanding,
-    annualInterestRate,
-    amount: defaultInitialAmount,
-    paymentType: initialType,
-    userPrincipal: initialValues.principalAmount,
-  });
-
-  const [outstandingAfter, setOutstandingAfter] = useState(
-    initialValues.outstandingAfter !== undefined && initialValues.outstandingAfter !== null
-      ? initialValues.outstandingAfter
-      : initialBreakdown.newOutstanding
-  );
-
-  const [isOutstandingUserEdited, setIsOutstandingUserEdited] = useState(false);
-  const [isBreakdownUserEdited, setIsBreakdownUserEdited] = useState(
-    Boolean(initialValues.principalAmount || initialValues.interestAmount)
-  );
-
   const [note, setNote] = useState(initialValues.note || '');
   const [errors, setErrors] = useState({});
   const [warnings, setWarnings] = useState({});
 
+  const existingPayment = isEditMode ? initialValues : null;
+
   // Dynamic preview calculation
   const preview = useMemo(() => {
+    const isPrepayment = paymentType === PAYMENT_TYPES.PREPAYMENT;
     return createPaymentPreview({
       loan: loan || { id: loanId, annualInterestRate, currentOutstandingPrincipal: currentLoanOutstanding },
       payments,
+      rateRevisions,
       paymentType,
       amount,
-      userPrincipal: actualPrincipal || principalAmount,
+      paymentDate,
+      userPrincipal: actualPrincipal,
+      actualInterest,
+      brokenPeriodInterest: isPrepayment ? brokenPeriodInterest : null,
+      existingPayment,
     });
-  }, [loan, loanId, annualInterestRate, currentLoanOutstanding, payments, paymentType, amount, actualPrincipal, principalAmount]);
-
-  // Auto-recalculate breakdown & outstandingAfter when amount/paymentType changes
-  useEffect(() => {
-    if (!isEditMode && currentLoanOutstanding > 0) {
-      const breakdown = calculateEmiBreakdown({
-        currentOutstanding: currentLoanOutstanding,
-        annualInterestRate,
-        amount,
-        paymentType,
-        userPrincipal: isBreakdownUserEdited ? (actualPrincipal || principalAmount) : '',
-      });
-
-      if (!isBreakdownUserEdited && Number(amount) > 0) {
-        setPrincipalAmount(breakdown.principalPaid);
-        setInterestAmount(breakdown.interestPaid);
-      }
-
-      if (!isOutstandingUserEdited) {
-        setOutstandingAfter(breakdown.newOutstanding);
-      }
-    }
   }, [
-    amount,
-    paymentType,
-    currentLoanOutstanding,
+    loan,
+    loanId,
     annualInterestRate,
-    isEditMode,
-    isOutstandingUserEdited,
-    isBreakdownUserEdited,
-    principalAmount,
+    currentLoanOutstanding,
+    payments,
+    rateRevisions,
+    paymentType,
+    amount,
+    paymentDate,
     actualPrincipal,
+    actualInterest,
+    brokenPeriodInterest,
+    existingPayment,
   ]);
 
-  const validate = useCallback(() => {
-    const input = {
+  const validate = () => {
+    const res = validateLoanPaymentInput({
       loanId,
       amount,
       paymentDate,
       dueDate,
       paymentType,
-      principalAmount: actualPrincipal !== '' ? actualPrincipal : principalAmount,
-      interestAmount: actualInterest !== '' ? actualInterest : interestAmount,
+      principalAmount: actualPrincipal,
+      interestAmount: actualInterest,
       feesAmount,
-      outstandingBefore,
-      outstandingAfter,
-      balanceUpdated,
       note,
-    };
-
-    const res = validateLoanPaymentInput(input);
+    });
     setErrors(res.errors);
     setWarnings(res.warnings);
     return res.isValid;
-  }, [
-    loanId,
-    amount,
-    paymentDate,
-    dueDate,
-    paymentType,
-    principalAmount,
-    actualPrincipal,
-    interestAmount,
-    actualInterest,
-    feesAmount,
-    outstandingBefore,
-    outstandingAfter,
-    balanceUpdated,
-    note,
-  ]);
+  };
 
-  const getPaymentPayload = useCallback(() => {
-    const isActualClosingProvided = actualClosingBalance !== null && actualClosingBalance !== undefined && actualClosingBalance !== '';
-    const finalBalanceSource = (isBankConfirmed || isActualClosingProvided) ? BALANCE_SOURCES.BANK_CONFIRMED : BALANCE_SOURCES.ESTIMATED;
-    const finalClosing = isActualClosingProvided ? Number(actualClosingBalance) : Number(outstandingAfter);
+  const getPaymentPayload = () => {
+    const isPrepayment = paymentType === PAYMENT_TYPES.PREPAYMENT;
+    const toOptionalNumber = (value) => (value !== '' && value !== null && value !== undefined ? Number(value) : null);
+    const toPositiveNumber = (value) => (Number(value) > 0 ? Number(value) : null);
 
-    const calculationSnapshot = {
-      annualRate: annualInterestRate,
-      interestMethod: 'monthly_reducing',
-      openingBalance: preview.openingBalance,
-      estimatedInterest: preview.estimatedInterest,
-      estimatedPrincipal: preview.estimatedPrincipal,
-      estimatedClosingBalance: preview.estimatedClosingBalance,
-    };
-
-    // For prepayments with broken period interest, adjust principal/interest split
-    const numBrokenPeriod = paymentType === PAYMENT_TYPES.PREPAYMENT && brokenPeriodInterest !== '' && Number(brokenPeriodInterest) > 0
-      ? Number(brokenPeriodInterest)
-      : 0;
-    const numAmount = Number(amount) || 0;
-    const prepayPrincipal = paymentType === PAYMENT_TYPES.PREPAYMENT
-      ? Math.max(0, numAmount - numBrokenPeriod)
-      : (actualPrincipal !== '' ? Number(actualPrincipal) : preview.estimatedPrincipal);
-    const prepayInterest = paymentType === PAYMENT_TYPES.PREPAYMENT
-      ? numBrokenPeriod
-      : (actualInterest !== '' ? Number(actualInterest) : preview.estimatedInterest);
+    // Ticking "this is my bank's balance" without typing one confirms the balance on screen
+    const enteredClosing = toOptionalNumber(actualClosingBalance);
+    const confirmedClosing = enteredClosing === null && isBankConfirmed ? preview.estimatedClosingBalance : enteredClosing;
+    const penalty = toOptionalNumber(penaltyAmount) ?? toOptionalNumber(feesAmount);
 
     return createLoanPayment({
       id: initialValues.id,
       schemaVersion: initialValues.schemaVersion,
       loanId,
-      amount: numAmount,
+      amount: Number(amount) || 0,
       paymentDate,
       dueDate: dueDate || null,
       paymentType,
-      principalAmount: prepayPrincipal,
-      interestAmount: prepayInterest,
-      feesAmount: penaltyAmount !== '' ? Number(penaltyAmount) : (feesAmount !== '' ? Number(feesAmount) : 0),
-      penaltyAmount: penaltyAmount !== '' ? Number(penaltyAmount) : (feesAmount !== '' ? Number(feesAmount) : null),
+      principalAmount: preview.estimatedPrincipal,
+      interestAmount: preview.estimatedInterest,
+      actualPrincipal: toOptionalNumber(actualPrincipal),
+      actualInterest: toOptionalNumber(actualInterest),
+      feesAmount: penalty,
+      penaltyAmount: penalty,
       penaltyReason: penaltyReason || (timelinessInfo.isLate ? 'late_payment' : null),
       isLatePayment: timelinessInfo.isLate,
       daysLate: timelinessInfo.daysLate,
-      outstandingBefore: balanceUpdated ? preview.openingBalance : null,
-      outstandingAfter: balanceUpdated ? finalClosing : null,
-      actualClosingBalance: isActualClosingProvided ? Number(actualClosingBalance) : null,
-      balanceSource: finalBalanceSource,
-      balanceUpdated,
-      calculationSnapshot,
-      prepaymentStrategy: paymentType === PAYMENT_TYPES.PREPAYMENT ? prepaymentStrategy : null,
-      brokenPeriodInterest: numBrokenPeriod > 0 ? numBrokenPeriod : null,
-      exactNewEmi: paymentType === PAYMENT_TYPES.PREPAYMENT && exactNewEmi !== '' && Number(exactNewEmi) > 0 ? Number(exactNewEmi) : null,
-      exactNewTenureMonths: paymentType === PAYMENT_TYPES.PREPAYMENT && exactNewTenureMonths !== '' && Number(exactNewTenureMonths) > 0 ? Math.round(Number(exactNewTenureMonths)) : null,
+      // A payment the confirmed bank balance already includes has no balances of its own
+      outstandingBefore: preview.isAlreadyReflected ? (existingPayment?.outstandingBefore ?? null) : preview.openingBalance,
+      outstandingAfter: preview.isAlreadyReflected ? (existingPayment?.outstandingAfter ?? null) : preview.estimatedClosingBalance,
+      actualClosingBalance: confirmedClosing,
+      balanceSource: confirmedClosing !== null ? BALANCE_SOURCES.BANK_CONFIRMED : BALANCE_SOURCES.ESTIMATED,
+      calculationSnapshot: {
+        annualRate: preview.annualRate,
+        interestMethod: 'monthly_reducing',
+        openingBalance: preview.openingBalance,
+        estimatedInterest: preview.estimatedInterest,
+        estimatedPrincipal: preview.estimatedPrincipal,
+        estimatedClosingBalance: preview.estimatedClosingBalance,
+      },
+      prepaymentStrategy: isPrepayment ? prepaymentStrategy : null,
+      brokenPeriodInterest: isPrepayment ? toPositiveNumber(brokenPeriodInterest) : null,
+      exactNewEmi: isPrepayment ? toPositiveNumber(exactNewEmi) : null,
+      exactNewTenureMonths: isPrepayment ? toPositiveNumber(exactNewTenureMonths) : null,
+      loanTerms: initialValues.loanTerms || null,
       note,
       createdAt: initialValues.createdAt,
       updatedAt: new Date().toISOString(),
     });
-  }, [
-    initialValues,
-    loanId,
-    amount,
-    paymentDate,
-    dueDate,
-    paymentType,
-    actualPrincipal,
-    actualInterest,
-    feesAmount,
-    penaltyAmount,
-    penaltyReason,
-    timelinessInfo,
-    balanceUpdated,
-    actualClosingBalance,
-    isBankConfirmed,
-    outstandingAfter,
-    preview,
-    annualInterestRate,
-    note,
-  ]);
+  };
 
   const handlePaymentTypeChange = (type) => {
     setPaymentType(type);
-    setIsBreakdownUserEdited(false);
-    setIsOutstandingUserEdited(false);
 
     if (type === PAYMENT_TYPES.REGULAR_EMI && setEmiAmount > 0) {
       setAmount(setEmiAmount);
@@ -331,7 +237,6 @@ export const useLoanPaymentForm = ({
     if (checked && setEmiAmount > 0) {
       setPaymentType(PAYMENT_TYPES.REGULAR_EMI);
       setAmount(setEmiAmount);
-      setIsBreakdownUserEdited(false);
     }
   };
 
@@ -340,8 +245,6 @@ export const useLoanPaymentForm = ({
       setPaymentType(PAYMENT_TYPES.REGULAR_EMI);
       setAmount(setEmiAmount);
       setUseScheduledEmi(true);
-      setIsBreakdownUserEdited(false);
-      setIsOutstandingUserEdited(false);
     }
   };
 
@@ -367,10 +270,6 @@ export const useLoanPaymentForm = ({
     setExactNewEmi,
     exactNewTenureMonths,
     setExactNewTenureMonths,
-    principalAmount,
-    setPrincipalAmount,
-    interestAmount,
-    setInterestAmount,
     actualInterest,
     setActualInterest,
     actualPrincipal,
@@ -387,12 +286,6 @@ export const useLoanPaymentForm = ({
     setPenaltyReason,
     isLatePayment: timelinessInfo.isLate,
     daysLate: timelinessInfo.daysLate,
-    balanceUpdated,
-    setBalanceUpdated,
-    outstandingBefore,
-    setOutstandingBefore,
-    outstandingAfter,
-    setOutstandingAfter,
     setEmiAmount,
     handleQuickFillEmi,
     preview,

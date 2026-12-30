@@ -1,14 +1,14 @@
 import { toDecimal, decimalToNumber } from '../core/decimal';
 import { roundPercentage, roundCurrency } from '../core/rounding';
-import { validateNumericField, createSuccessResult, createErrorResult, normalizeNumberInput } from '../core/validation';
+import { INPUT_LIMITS, createTooLargeError, validateNumericField, createSuccessResult, createErrorResult, normalizeNumberInput } from '../core/validation';
 
 export const calculateROI = (initialInvestment, finalValue) => {
   const errors = [];
 
-  const invErr = validateNumericField(initialInvestment, 'initialInvestment', { required: true, positive: true, customName: 'Initial investment' });
+  const invErr = validateNumericField(initialInvestment, 'initialInvestment', { required: true, positive: true, max: INPUT_LIMITS.AMOUNT, customName: 'Initial investment' });
   if (invErr) errors.push(invErr);
 
-  const valErr = validateNumericField(finalValue, 'finalValue', { required: true, customName: 'Final value' });
+  const valErr = validateNumericField(finalValue, 'finalValue', { required: true, max: INPUT_LIMITS.AMOUNT, customName: 'Final value' });
   if (valErr) errors.push(valErr);
 
   if (errors.length > 0) return createErrorResult(errors);
@@ -20,6 +20,7 @@ export const calculateROI = (initialInvestment, finalValue) => {
   const roiPercentage = netProfit.dividedBy(C).times(100);
 
   const roundedROI = roundPercentage(roiPercentage);
+  if (!isFinite(roundedROI)) return createErrorResult(createTooLargeError('initialInvestment'));
   const roundedNetProfit = roundCurrency(netProfit);
 
   return createSuccessResult({

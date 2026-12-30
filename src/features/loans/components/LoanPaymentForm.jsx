@@ -214,7 +214,7 @@ export const LoanPaymentForm = ({ form, onSave, onCancel, currentLoanOutstanding
             Opening Balance:
           </AppText>
           <AppText variant="bodySmall" style={{ fontWeight: '600' }}>
-            {formatCurrency(preview.openingBalance || currentLoanOutstanding)}
+            {formatCurrency(preview.openingBalance ?? currentLoanOutstanding)}
           </AppText>
         </View>
 
@@ -244,7 +244,7 @@ export const LoanPaymentForm = ({ form, onSave, onCancel, currentLoanOutstanding
                     Principal Reduction:
                   </AppText>
                   <AppText variant="bodySmall" color={currentTheme.primary} style={{ fontWeight: '700' }}>
-                    {formatCurrency(Math.max(0, numAmount - numBrokenPeriod))}
+                    {formatCurrency(preview.estimatedPrincipal)}
                   </AppText>
                 </View>
               </>
@@ -254,7 +254,7 @@ export const LoanPaymentForm = ({ form, onSave, onCancel, currentLoanOutstanding
                   Principal Reduction (100%):
                 </AppText>
                 <AppText variant="bodySmall" color={currentTheme.primary} style={{ fontWeight: '700' }}>
-                  {formatCurrency(numAmount)}
+                  {formatCurrency(preview.estimatedPrincipal)}
                 </AppText>
               </View>
             )}
@@ -283,7 +283,7 @@ export const LoanPaymentForm = ({ form, onSave, onCancel, currentLoanOutstanding
 
         <View style={[styles.previewRow, styles.closingRow]}>
           <AppText variant="bodySmall" style={{ fontWeight: '700' }}>
-            Estimated Balance After Payment:
+            {preview.isAlreadyReflected ? 'Balance (Unchanged):' : 'Estimated Balance After Payment:'}
           </AppText>
           <AppText variant="bodyMedium" color={currentTheme.textPrimary} style={{ fontWeight: '800' }}>
             {formatCurrency(preview.estimatedClosingBalance)}
@@ -291,7 +291,9 @@ export const LoanPaymentForm = ({ form, onSave, onCancel, currentLoanOutstanding
         </View>
 
         <AppText variant="caption" color={currentTheme.textMuted} style={styles.disclaimerText}>
-          Based on LoanPilot's estimate. Exact bank figures may vary slightly.
+          {preview.isAlreadyReflected
+            ? 'You confirmed your bank balance after this payment date, so that balance already includes this payment.'
+            : "Based on LoanPilot's estimate. Exact bank figures may vary slightly."}
         </AppText>
       </AppCard>
 
@@ -344,6 +346,7 @@ export const LoanPaymentForm = ({ form, onSave, onCancel, currentLoanOutstanding
               label="Actual Bank Principal"
               value={form.actualPrincipal}
               onChangeValue={form.setActualPrincipal}
+              errorText={form.errors.breakdownSum || form.errors.principalAmount}
               placeholder="e.g. 16270"
             />
 

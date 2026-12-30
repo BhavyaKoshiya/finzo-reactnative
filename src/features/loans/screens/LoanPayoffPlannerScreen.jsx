@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { View, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import {
   ArrowLeft,
@@ -44,6 +44,7 @@ import {
 import { getLoanReportAdapter, generateAndShareReport } from '../../reports';
 import AdPlacement from '../../../components/ads/AdPlacement';
 import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
+import AppAlert from '../../../services/appAlert';
 
 const PRESET_EXTRA_EMIS = [
   { value: 1000 },
@@ -151,7 +152,7 @@ export const LoanPayoffPlannerScreen = ({ route, navigation }) => {
   const handleAddScenarioToComparison = () => {
     if (!simulation || !simulation.success) return;
     if (comparedScenarios.length >= 3) {
-      Alert.alert('Comparison Full', 'You can compare up to 3 scenarios at a time.');
+      AppAlert.alert('Comparison Full', 'You can compare up to 3 scenarios at a time.');
       return;
     }
     const nameMap = {
@@ -213,7 +214,7 @@ export const LoanPayoffPlannerScreen = ({ route, navigation }) => {
 
       await generateAndShareReport(reportModel);
     } catch (err) {
-      Alert.alert('PDF Generation Failed', err.message);
+      AppAlert.error('PDF Generation Failed', err.message);
     } finally {
       setIsExporting(false);
     }

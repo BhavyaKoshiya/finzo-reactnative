@@ -5,7 +5,9 @@
  * Protects against malformed, null, or corrupted persisted state during app hydration.
  */
 
-export const PERSIST_VERSION = 3;
+import { repairLoanBalances } from './repairLoanBalances';
+
+export const PERSIST_VERSION = 4;
 
 /**
  * Normalizes any persisted state to ensure all expected slice keys,
@@ -181,6 +183,10 @@ export const migrations = {
     // Version 3: Multi-currency. Installs from before it keep INR (their loans were
     // entered in ₹) and skip first-launch detection and the currency card.
     return normalizePersistedState(state);
+  },
+  4: (state) => {
+    // Version 4: Repairs balances the old payment ledger had saved wrong
+    return repairLoanBalances(normalizePersistedState(state));
   },
 };
 

@@ -1,4 +1,5 @@
 import { PAYMENT_TYPES } from '../constants/loanPaymentConstants';
+import { parseLocalDateStr } from './loanDateUtils';
 
 /**
  * Validates loan payment form input.
@@ -38,8 +39,8 @@ export const validateLoanPaymentInput = (input = {}) => {
   if (!paymentDate || typeof paymentDate !== 'string' || !paymentDate.trim()) {
     errors.paymentDate = 'Payment date is required.';
   } else {
-    const d = new Date(paymentDate);
-    if (isNaN(d.getTime())) {
+    const d = parseLocalDateStr(paymentDate);
+    if (!d || isNaN(d.getTime())) {
       errors.paymentDate = 'Please select a valid payment date.';
     } else {
       const today = new Date();
@@ -74,12 +75,10 @@ export const validateLoanPaymentInput = (input = {}) => {
     errors.feesAmount = 'Fees paid cannot be negative.';
   }
 
-  // Amount Breakdown Consistency Check
-  if (hasPrincipal && hasInterest && hasFees && numAmount > 0) {
-    const breakdownSum = (numPrincipal || 0) + (numInterest || 0) + (numFees || 0);
-    if (breakdownSum > numAmount) {
-      errors.breakdownSum = 'Principal, interest and fees sum exceeds total payment amount.';
-    }
+  // Amount Breakdown Consistency Check. Penalties are charged on top of the payment, so they
+  // are not part of this sum.
+  if (hasPrincipal && hasInterest && numAmount > 0 && numPrincipal + numInterest > numAmount + 0.01) {
+    errors.breakdownSum = 'Principal and interest together are more than the payment amount.';
   }
 
   // 6. Balance Update Validation

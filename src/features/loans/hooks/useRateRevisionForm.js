@@ -3,12 +3,26 @@ import { useState, useMemo, useCallback } from 'react';
 import { RATE_ADJUSTMENT_STRATEGIES, createRateRevision } from '../types/rateRevisionTypes';
 import { applyRateRevision } from '../utils/applyRateRevision';
 import { resolveRemainingTenureMonths } from '../utils/loanPrepaymentSimulation';
+import { toLocalDateKey, toLocalDateString } from '../utils/loanDateUtils';
 
 export const useRateRevisionForm = ({
-  loan = null,
+  loan: currentLoan = null,
   initialValues = {},
 } = {}) => {
   const isEditMode = Boolean(initialValues && initialValues.id);
+
+  // An existing revision is worked out from the loan as it was before it, not from the rate and
+  // EMI that revision already set
+  const loan = useMemo(() => {
+    if (!isEditMode || !currentLoan || !(Number(initialValues.previousEmi) > 0)) return currentLoan;
+    return {
+      ...currentLoan,
+      annualInterestRate: Number(initialValues.previousRate) || currentLoan.annualInterestRate,
+      emiAmount: Number(initialValues.previousEmi),
+      remainingTenure: { value: Number(initialValues.previousRemainingTenureMonths) || 0, unit: 'months' },
+      currentOutstandingPrincipal: Number(initialValues.outstandingAtRevision) || currentLoan.currentOutstandingPrincipal,
+    };
+  }, [isEditMode, currentLoan, initialValues]);
 
   const currentRate = Number(loan?.annualInterestRate) || 0;
   const currentEmi = Number(loan?.emiAmount) || 0;
@@ -22,7 +36,7 @@ export const useRateRevisionForm = ({
       : ''
   );
   const [effectiveDate, setEffectiveDate] = useState(
-    initialValues?.effectiveDate || new Date().toISOString().split('T')[0]
+    initialValues?.effectiveDate || toLocalDateString()
   );
   const [adjustmentStrategy, setAdjustmentStrategy] = useState(
     initialValues?.adjustmentStrategy || RATE_ADJUSTMENT_STRATEGIES.ADJUST_EMI
@@ -70,10 +84,12 @@ export const useRateRevisionForm = ({
 
     if (!effectiveDate || !effectiveDate.trim()) {
       errs.effectiveDate = 'Effective date is required';
+    } else if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(effectiveDate.trim()) || !toLocalDateKey(effectiveDate.trim())) {
+      errs.effectiveDate = 'Enter the date as YYYY-MM-DD';
     }
 
-    if (adjustmentStrategy === RATE_ADJUSTMENT_STRATEGIES.ADJUST_TENURE && calculationResult.isNegativeAmortization) {
-      errs.adjustmentStrategy = 'Current EMI cannot cover interest at this rate. Switch to Adjust EMI.';
+    if (!calculationResult.isValid && calculationResult.isNegativeAmortization) {
+      errs.adjustmentStrategy = calculationResult.error;
     }
 
     if (showBankOverride) {
@@ -95,7 +111,7 @@ export const useRateRevisionForm = ({
     newRate,
     effectiveDate,
     adjustmentStrategy,
-    calculationResult.isNegativeAmortization,
+    calculationResult,
     showBankOverride,
     exactNewEmi,
     exactNewTenureMonths,

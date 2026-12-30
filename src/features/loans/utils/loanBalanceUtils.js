@@ -1,5 +1,6 @@
 import { format, parseISO } from 'date-fns';
 import { PAYMENT_TYPES } from '../constants/loanPaymentConstants';
+import { roundCurrency } from '../../../calculations/core/rounding';
 
 /**
  * Calculates total paid amount for a given loan ID.
@@ -165,6 +166,7 @@ export const groupPaymentsByMonth = (payments = []) => {
  * @param {number|string} params.amount - Total payment amount
  * @param {string} params.paymentType - Payment type ('regular_emi', 'custom_payment', 'prepayment')
  * @param {number|string} [params.userPrincipal] - Explicit principal amount entered by user
+ * @param {number|string} [params.brokenPeriodInterest] - Interest included in a prepayment amount
  * @returns {{ principalPaid: number, interestPaid: number, newOutstanding: number, estimatedMonthlyInterest: number }}
  */
 export const calculateEmiBreakdown = ({
@@ -173,6 +175,7 @@ export const calculateEmiBreakdown = ({
   amount = 0,
   paymentType = PAYMENT_TYPES.REGULAR_EMI,
   userPrincipal = '',
+  brokenPeriodInterest = 0,
 }) => {
   const numOutstanding = Math.max(0, Number(currentOutstanding) || 0);
   const numRate = Math.max(0, Number(annualInterestRate) || 0);
@@ -181,22 +184,23 @@ export const calculateEmiBreakdown = ({
 
   const monthlyRate = numRate / 100 / 12;
   const estimatedMonthlyInterest = numOutstanding > 0 && numRate > 0
-    ? Math.min(numAmount, Math.round(numOutstanding * monthlyRate))
+    ? Math.min(numAmount, roundCurrency(numOutstanding * monthlyRate))
     : 0;
 
   // 1. If user entered an explicit Principal Paid amount, honor it directly
   if (!isNaN(numUserPrincipal) && userPrincipal !== '' && userPrincipal !== null) {
     const principalPaid = Math.min(numOutstanding, Math.max(0, numUserPrincipal));
     const interestPaid = Math.max(0, numAmount - principalPaid);
-    const newOutstanding = Math.max(0, numOutstanding - principalPaid);
+    const newOutstanding = roundCurrency(Math.max(0, numOutstanding - principalPaid));
     return { principalPaid, interestPaid, newOutstanding, estimatedMonthlyInterest };
   }
 
   // 2. Prepayment
   if (paymentType === 'prepayment' || paymentType === 'part_prepayment' || paymentType === 'full_payment') {
-    const principalPaid = Math.min(numOutstanding, numAmount);
-    const newOutstanding = Math.max(0, numOutstanding - principalPaid);
-    return { principalPaid, interestPaid: 0, newOutstanding, estimatedMonthlyInterest: 0 };
+    const interestPaid = Math.min(numAmount, Math.max(0, Number(brokenPeriodInterest) || 0));
+    const principalPaid = roundCurrency(Math.min(numOutstanding, numAmount - interestPaid));
+    const newOutstanding = roundCurrency(Math.max(0, numOutstanding - principalPaid));
+    return { principalPaid, interestPaid, newOutstanding, estimatedMonthlyInterest: 0 };
   }
 
   // 3. Regular EMI or Custom Payment
@@ -204,8 +208,8 @@ export const calculateEmiBreakdown = ({
     return { principalPaid: Math.min(numOutstanding, numAmount), interestPaid: 0, newOutstanding: Math.max(0, numOutstanding - numAmount), estimatedMonthlyInterest: 0 };
   }
 
-  const principalPaid = Math.min(numOutstanding, Math.max(0, numAmount - estimatedMonthlyInterest));
-  const newOutstanding = Math.max(0, numOutstanding - principalPaid);
+  const principalPaid = roundCurrency(Math.min(numOutstanding, Math.max(0, numAmount - estimatedMonthlyInterest)));
+  const newOutstanding = roundCurrency(Math.max(0, numOutstanding - principalPaid));
 
   return {
     principalPaid,

@@ -34,6 +34,12 @@ const loanRateRevisionsSlice = createSlice({
       state.revisions = state.revisions.filter((r) => r.id !== revisionId);
     },
 
+    setRevisionsForLoan: (state, action) => {
+      const { loanId, revisions } = action.payload || {};
+      if (!loanId || !Array.isArray(revisions)) return;
+      state.revisions = [...revisions, ...state.revisions.filter((r) => r.loanId !== loanId)];
+    },
+
     deleteRevisionsForLoan: (state, action) => {
       const loanId = action.payload;
       state.revisions = state.revisions.filter((r) => r.loanId !== loanId);
@@ -45,6 +51,7 @@ export const {
   addRateRevision,
   updateRateRevision,
   deleteRateRevision,
+  setRevisionsForLoan,
   deleteRevisionsForLoan,
 } = loanRateRevisionsSlice.actions;
 

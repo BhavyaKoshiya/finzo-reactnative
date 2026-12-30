@@ -1,3 +1,4 @@
+import { toLocalDateString } from '../../loans/utils/loanDateUtils';
 import rewardsReducer, {
   recordRewardedAdCompletion,
   claimRewardedAdMilestone,
@@ -100,7 +101,7 @@ describe('Phase 16.15 — Rewarded Ad & Milestone Business Logic', () => {
 
     expect(state.rewardedAdsWatchedToday).toBe(5);
     expect(state.points).toBe(50); // 5 ads * 10 points
-    expect(state.rewardedAdMilestoneClaimedDate).toBe(new Date().toISOString().substring(0, 10));
+    expect(state.rewardedAdMilestoneClaimedDate).toBe(toLocalDateString());
     expect(state.adFreeUntil).not.toBeNull();
   });
 

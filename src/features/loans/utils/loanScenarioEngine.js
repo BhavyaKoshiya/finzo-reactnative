@@ -1,4 +1,5 @@
 import { getCurrentLoanBalance } from './paymentBalanceUtils';
+import { isRoundingRemainder } from './loanPrepaymentSimulation';
 import { parseLocalDateStr, formatLoanDate } from './loanDateUtils';
 import { formatCurrency } from '../../../utils/financeFormatters';
 import { Decimal, toDecimal } from '../../../calculations/core/decimal';
@@ -110,17 +111,15 @@ const runAmortizationSimulation = ({
     }
 
     const interestAmount = roundCurrency(balance * r);
+    // Negative while the EMI does not cover the interest: the unpaid part is added to the balance
     let principalAmount = baseEmi - interestAmount;
 
-    if (principalAmount <= 0) {
-      principalAmount = 0;
-    }
-
-    if (principalAmount >= balance || month === MAX_SIMULATION_MONTHS) {
+    const balanceLeft = balance - principalAmount;
+    if (isRoundingRemainder({ balance: balanceLeft, monthlyRate: r, monthlyEmi: baseEmi, months: month })) {
       principalAmount = balance;
       balance = 0;
     } else {
-      balance = balance - principalAmount;
+      balance = balanceLeft;
     }
 
     const actualEmi = roundCurrency(principalAmount + interestAmount);
@@ -241,7 +240,7 @@ export const simulateLoanScenario = ({
           error: 'Please select a future target payoff date.',
         };
       }
-      simulatedEmi = calculateRequiredEmiForTargetMonths(startingBalance, annualInterestRate, targetMonths);
+      simulatedEmi = Math.max(baseEmi, calculateRequiredEmiForTargetMonths(startingBalance, annualInterestRate, targetMonths));
       extraMonthlyAmount = Math.max(0, simulatedEmi - baseEmi);
       targetPayoffDateLabel = scenario.targetDateLabel || null;
       break;
@@ -275,7 +274,7 @@ export const simulateLoanScenario = ({
   const simulatedInterest = simulated.totalInterest;
   const estimatedInterestAvoided = Math.max(0, baselineInterest - simulatedInterest);
 
-  let formattedTenureReduction = 'Same payoff date';
+  let formattedTenureReduction = baseline.success ? 'Same payoff date' : 'Current EMI never pays off this loan';
   if (monthsEarlier > 0) {
     const yrs = Math.floor(monthsEarlier / 12);
     const mos = monthsEarlier % 12;
@@ -308,7 +307,7 @@ export const simulateLoanScenario = ({
       baselineInterest,
       simulatedInterest,
       estimatedInterestAvoided,
-      formattedInterestAvoided: formatCurrency(estimatedInterestAvoided),
+      formattedInterestAvoided: baseline.success ? formatCurrency(estimatedInterestAvoided) : 'N/A',
     },
     schedule: simulated.schedule,
     compactSchedule: simulated.schedule.slice(0, 12),

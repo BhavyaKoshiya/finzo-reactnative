@@ -1,18 +1,19 @@
-import { View, StyleSheet, Alert } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { ArrowLeft } from 'lucide-react-native';
 import ScreenContainer from '../../../components/containers/ScreenContainer';
 import AppHeader from '../../../components/navigation/AppHeader';
 import AppText from '../../../components/common/AppText';
 import { selectLoanProfileById, updateLoanProfile } from '../../../store/slices/loanProfilesSlice';
-import { addPayment, selectPaymentsForLoan, updateLoanPaymentsForLoan } from '../../../store/slices/loanPaymentsSlice';
+import { selectPaymentsForLoan } from '../../../store/slices/loanPaymentsSlice';
+import { selectRateRevisionsByLoanId } from '../../../store/slices/loanRateRevisionsSlice';
+import { saveLoanPayment } from '../../../store/thunks/loanLedgerThunks';
 import { useLoanPaymentForm } from '../hooks/useLoanPaymentForm';
 import LoanPaymentForm from '../components/LoanPaymentForm';
 import { PAYMENT_TYPES } from '../constants/loanPaymentConstants';
-import { recalculateLoanBalanceFromPayments } from '../utils/paymentBalanceUtils';
-import { applyPrepaymentStrategy } from '../utils/applyPrepaymentStrategy';
 import { formatCurrency } from '../../../utils/financeFormatters';
 import reviewPromptService from '../../../services/reviewPromptService';
+import AppAlert from '../../../services/appAlert';
 
 export const AddPaymentScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
@@ -20,6 +21,7 @@ export const AddPaymentScreen = ({ route, navigation }) => {
   const loanId = route?.params?.loanId;
   const loan = useSelector((state) => selectLoanProfileById(state, loanId));
   const payments = useSelector((state) => selectPaymentsForLoan(state, loanId));
+  const rateRevisions = useSelector((state) => selectRateRevisionsByLoanId(state, loanId));
 
   const initialValues = {
     loanId,
@@ -33,6 +35,7 @@ export const AddPaymentScreen = ({ route, navigation }) => {
     setEmiAmount: loan?.emiAmount || 0,
     loan,
     payments,
+    rateRevisions,
   });
 
   if (!loan) {
@@ -62,58 +65,18 @@ export const AddPaymentScreen = ({ route, navigation }) => {
     if (!form.validate()) return;
 
     const payload = form.getPaymentPayload();
-    dispatch(addPayment(payload));
-
-    // Replay full ledger including new payment
-    const updatedAllPayments = [...payments, payload];
-    const { finalEstimatedBalance, updatedPayments } = recalculateLoanBalanceFromPayments({
-      loan,
-      payments: updatedAllPayments,
-    });
-
-    if (updatedPayments.length > 0) {
-      dispatch(updateLoanPaymentsForLoan({ loanId: loan.id, payments: updatedPayments }));
-    }
-
-    const resolvedNewBalance = payload.balanceSource === 'bank_confirmed' && payload.actualClosingBalance !== null
-      ? payload.actualClosingBalance
-      : finalEstimatedBalance;
-
-    // Apply prepayment strategy updates (EMI or tenure)
-    let strategyUpdates = {};
-    if (payload.paymentType === PAYMENT_TYPES.PREPAYMENT && payload.prepaymentStrategy) {
-      strategyUpdates = applyPrepaymentStrategy({
-        loan,
-        newBalance: resolvedNewBalance,
-        strategy: payload.prepaymentStrategy,
-        exactNewEmi: payload.exactNewEmi,
-        exactNewTenureMonths: payload.exactNewTenureMonths,
-      });
-    }
-
-    dispatch(
-      updateLoanProfile({
-        id: loan.id,
-        currentOutstandingPrincipal: resolvedNewBalance,
-        userConfirmedBalance: payload.balanceSource === 'bank_confirmed' && payload.actualClosingBalance !== null
-          ? payload.actualClosingBalance
-          : loan.userConfirmedBalance,
-        balanceSource: payload.balanceSource,
-        lastBalanceConfirmationDate: payload.balanceSource === 'bank_confirmed' ? payload.paymentDate : loan.lastBalanceConfirmationDate,
-        ...strategyUpdates,
-      })
-    );
+    const { payment, newBalance, termUpdates } = dispatch(saveLoanPayment({ loanId: loan.id, payment: payload }));
 
     // Check full settlement completion prompt
-    if (payload.paymentType === PAYMENT_TYPES.FULL_PAYMENT && (finalEstimatedBalance === 0 || payload.actualClosingBalance === 0)) {
-      Alert.alert(
+    if (payload.paymentType === PAYMENT_TYPES.FULL_PAYMENT && newBalance === 0) {
+      AppAlert.alert(
         'Mark Loan Paid Off?',
         `You recorded a full payment for ${loan.name}. Would you like to mark this loan as completed?`,
         [
           {
             text: 'Keep Active',
             onPress: () => {
-              Alert.alert('Payment Recorded', 'Payment has been added to loan history.');
+              AppAlert.success('Payment Recorded', 'Payment has been added to loan history.');
               closeAfterRecording();
             },
           },
@@ -128,25 +91,25 @@ export const AddPaymentScreen = ({ route, navigation }) => {
                   status: 'archived',
                 })
               );
-              Alert.alert('Loan Completed', `${loan.name} has been marked paid off.`);
+              AppAlert.success('Loan Completed', `${loan.name} has been marked paid off.`);
               closeAfterRecording();
             },
           },
         ]
       );
     } else {
-      const formattedPaid = formatCurrency(payload.paymentAmount);
-      const formattedBal = formatCurrency(resolvedNewBalance);
-      const sourceText = payload.balanceSource === 'bank_confirmed' ? 'Bank Confirmed' : 'LoanPilot Estimate';
+      const formattedPaid = formatCurrency(payment.paymentAmount);
+      const formattedBal = formatCurrency(newBalance);
+      const sourceText = payment.balanceSource === 'bank_confirmed' ? 'Bank Confirmed' : 'LoanPilot Estimate';
 
       let detailMsg = `${formattedPaid} recorded successfully.\nNew Balance: ${formattedBal} (${sourceText}).`;
-      if (strategyUpdates.emiAmount) {
-        detailMsg += `\nNew Monthly EMI: ${formatCurrency(strategyUpdates.emiAmount)}`;
-      } else if (strategyUpdates.remainingTenure) {
-        detailMsg += `\nNew Remaining Tenure: ${strategyUpdates.remainingTenure.value} ${strategyUpdates.remainingTenure.unit}`;
+      if (termUpdates.emiAmount) {
+        detailMsg += `\nNew Monthly EMI: ${formatCurrency(termUpdates.emiAmount)}`;
+      } else if (termUpdates.remainingTenure) {
+        detailMsg += `\nNew Remaining Tenure: ${termUpdates.remainingTenure.value} ${termUpdates.remainingTenure.unit}`;
       }
 
-      Alert.alert(
+      AppAlert.success(
         'Payment Recorded',
         detailMsg,
         [{ text: 'OK', onPress: closeAfterRecording }]

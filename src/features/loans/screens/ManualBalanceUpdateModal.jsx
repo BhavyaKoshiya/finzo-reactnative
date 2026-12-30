@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, Modal, TouchableOpacity, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, StyleSheet, Modal, TouchableOpacity } from 'react-native';
 import { useDispatch } from 'react-redux';
 import { X, ShieldCheck } from 'lucide-react-native';
 import AppText from '../../../components/common/AppText';
@@ -11,6 +11,7 @@ import AppCard from '../../../components/cards/AppCard';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { correctLoanBalance } from '../../../store/slices/loanProfilesSlice';
 import { formatCurrency } from '../../../utils/financeFormatters';
+import AppAlert from '../../../services/appAlert';
 
 export const ManualBalanceUpdateModal = ({ visible, onClose, loan }) => {
   const dispatch = useDispatch();
@@ -19,6 +20,15 @@ export const ManualBalanceUpdateModal = ({ visible, onClose, loan }) => {
   const currentBal = loan?.currentOutstandingPrincipal || 0;
   const [bankBalance, setBankBalance] = useState(currentBal);
   const [error, setError] = useState('');
+
+  // The modal stays mounted, so start from the current balance each time it opens.
+  // Otherwise it offers the balance from before the latest payments.
+  useEffect(() => {
+    if (visible) {
+      setBankBalance(currentBal);
+      setError('');
+    }
+  }, [visible, currentBal]);
 
   if (!loan) return null;
 
@@ -39,7 +49,7 @@ export const ManualBalanceUpdateModal = ({ visible, onClose, loan }) => {
       })
     );
 
-    Alert.alert(
+    AppAlert.success(
       'Bank Balance Confirmed',
       `${loan.name} balance set to ${formatCurrency(numBank)}. All future payment estimates will use this bank-confirmed balance as starting point.`
     );

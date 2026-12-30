@@ -5,6 +5,11 @@ import {
   addMonths,
 } from 'date-fns';
 import { getCurrentLoanBalance, sortPaymentsChronologically } from './paymentBalanceUtils';
+import {
+  SIMULATION_STRATEGIES,
+  simulateLoanPrepayment,
+  simulateSchedule,
+} from './loanPrepaymentSimulation';
 import { PAYMENT_TYPES } from '../constants/loanPaymentConstants';
 
 /**
@@ -83,7 +88,7 @@ export const calculateRecordedPaymentSummary = (payments = []) => {
     if (p.paymentType === PAYMENT_TYPES.PREPAYMENT) {
       prepaymentCount += 1;
       totalPrepaymentAmount += amt;
-    } else if (p.paymentType === PAYMENT_TYPES.CUSTOM) {
+    } else if (p.paymentType === PAYMENT_TYPES.CUSTOM_PAYMENT) {
       customPaymentCount += 1;
     } else {
       regularEmiCount += 1;
@@ -131,8 +136,8 @@ export const calculateInterestAndPrincipalPaid = (loan, payments = []) => {
       hasBankConfirmedBreakdowns = true;
     }
 
-    const estPrin = Number(p.principalAmount || p.estimatedPrincipal || (p.calculationSnapshot && p.calculationSnapshot.estimatedPrincipal)) || 0;
-    const estInt = Number(p.interestAmount || p.estimatedInterest || (p.calculationSnapshot && p.calculationSnapshot.estimatedInterest)) || 0;
+    const estPrin = Number(p.principalAmount ?? p.estimatedPrincipal ?? p.calculationSnapshot?.estimatedPrincipal) || 0;
+    const estInt = Number(p.interestAmount ?? p.estimatedInterest ?? p.calculationSnapshot?.estimatedInterest) || 0;
 
     principalPaid += actPrin !== null ? actPrin : estPrin;
     interestPaid += actInt !== null ? actInt : estInt;
@@ -178,7 +183,7 @@ export const calculateRemainingInterestAndPayoff = (loan, currentBalance = null)
   const monthlyRate = annualRate / 1200;
 
   if (annualRate <= 0 || emiAmount <= 0) {
-    const monthsLeft = emiAmount > 0 ? Math.ceil(balance / emiAmount) : 0;
+    const monthsLeft = emiAmount > 0 ? simulateSchedule({ balance, annualRate: 0, monthlyEmi: emiAmount }).months : 0;
     const targetDate = addMonths(new Date(), monthsLeft);
     return {
       estimatedRemainingInterest: 0,
@@ -200,29 +205,54 @@ export const calculateRemainingInterestAndPayoff = (loan, currentBalance = null)
     };
   }
 
-  let runningBalance = balance;
-  let totalRemainingInterest = 0;
-  let monthsCount = 0;
-  const maxSafetyMonths = 480;
+  const schedule = simulateSchedule({ balance, annualRate, monthlyEmi: emiAmount });
 
-  while (runningBalance > 0.01 && monthsCount < maxSafetyMonths) {
-    monthsCount += 1;
-    const mInterest = runningBalance * monthlyRate;
-    const mPrincipal = Math.min(runningBalance, emiAmount - mInterest);
-    totalRemainingInterest += mInterest;
-    runningBalance -= mPrincipal;
+  if (schedule.warning) {
+    return {
+      estimatedRemainingInterest: 0,
+      remainingTenureMonths: 0,
+      estimatedPayoffDate: null,
+      formattedPayoffDate: 'More than 50 years at this EMI',
+      isIndefinite: true,
+    };
   }
 
-  const payoffDate = addMonths(new Date(), monthsCount);
+  const payoffDate = addMonths(new Date(), schedule.months);
   const formattedPayoffDate = format(payoffDate, 'MMM yyyy');
 
   return {
-    estimatedRemainingInterest: Math.round(totalRemainingInterest),
-    remainingTenureMonths: monthsCount,
+    estimatedRemainingInterest: Math.round(schedule.totalInterest),
+    remainingTenureMonths: schedule.months,
     estimatedPayoffDate: payoffDate,
     formattedPayoffDate,
     isIndefinite: false,
   };
+};
+
+/**
+ * Interest one prepayment saves: the loan is projected from its balance, rate and EMI at that
+ * time with and without the prepayment, the same way as in the prepayment simulator.
+ */
+const calculateInterestAvoided = (loan, payment) => {
+  const principal = Number(payment.actualPrincipal ?? payment.principalAmount ?? payment.estimatedPrincipal
+    ?? payment.paymentAmount ?? payment.amount) || 0;
+  const closing = Number(payment.outstandingAfter ?? payment.actualClosingBalance ?? loan.currentOutstandingPrincipal) || 0;
+  const opening = Number(payment.outstandingBefore ?? closing + principal) || 0;
+  const strategy = payment.prepaymentStrategy || SIMULATION_STRATEGIES.REDUCE_TENURE;
+  const annualInterestRate = Number(payment.calculationSnapshot?.annualRate) || Number(loan.annualInterestRate) || 0;
+
+  let emiAmount = Number(payment.loanTerms?.before?.emiAmount) || Number(loan.emiAmount) || 0;
+  if (strategy === SIMULATION_STRATEGIES.REDUCE_EMI && !payment.loanTerms && closing > 0) {
+    // Older records only left the reduced EMI; at the same tenure it is proportional to the balance
+    emiAmount = (emiAmount * opening) / closing;
+  }
+
+  const simulation = simulateLoanPrepayment({
+    loan: { ...loan, currentOutstandingPrincipal: opening, annualInterestRate, emiAmount },
+    prepaymentAmount: principal,
+    strategy,
+  });
+  return simulation.success ? simulation.savings.interestSaved : 0;
 };
 
 /**
@@ -244,17 +274,20 @@ export const calculatePrepaymentImpact = (loan, payments = []) => {
 
   const totalPrepaymentsMade = summary.totalPrepaymentAmount;
 
-  // Approximate baseline interest avoided:
-  const annualRate = Number(loan?.annualInterestRate) || 0;
-  const remainingInfo = calculateRemainingInterestAndPayoff(loan);
-  const approxRemainingYears = (remainingInfo.remainingTenureMonths || 12) / 12;
-  const estimatedInterestAvoided = Math.round(totalPrepaymentsMade * (annualRate / 100) * Math.min(5, approxRemainingYears * 0.5));
+  const prepayments = payments.filter((p) => p.paymentType === PAYMENT_TYPES.PREPAYMENT && !p.isBalanceCorrection);
+  const estimatedInterestAvoided = loan
+    ? Math.round(prepayments.reduce((sum, p) => sum + calculateInterestAvoided(loan, p), 0))
+    : 0;
+  const additionalPrincipalReduced = prepayments.reduce(
+    (sum, p) => sum + (Number(p.actualPrincipal ?? p.principalAmount ?? p.paymentAmount ?? p.amount) || 0),
+    0
+  );
 
   return {
     totalPrepaymentsMade,
     prepaymentCount: summary.prepaymentCount,
-    estimatedInterestAvoided: Math.max(0, estimatedInterestAvoided),
-    additionalPrincipalReduced: totalPrepaymentsMade,
+    estimatedInterestAvoided,
+    additionalPrincipalReduced: Math.round(additionalPrincipalReduced * 100) / 100,
   };
 };
 
@@ -290,15 +323,18 @@ export const buildLoanInsightHistorySeries = (loan, payments = []) => {
   sorted.forEach((p, idx) => {
     const label = `P${idx + 1}`;
     const dateStr = p.paymentDate ? formatLoanDisplayDate(p.paymentDate) : label;
-    const closing = Number(p.actualClosingBalance || p.outstandingAfter || p.estimatedClosingBalance) || 0;
-    const prin = Number(p.actualPrincipal || p.principalAmount || p.estimatedPrincipal) || 0;
-    const intVal = Number(p.actualInterest || p.interestAmount || p.estimatedInterest) || 0;
+    const closing = p.actualClosingBalance ?? p.outstandingAfter ?? p.estimatedClosingBalance;
+    const prin = Number(p.actualPrincipal ?? p.principalAmount ?? p.estimatedPrincipal) || 0;
+    const intVal = Number(p.actualInterest ?? p.interestAmount ?? p.estimatedInterest) || 0;
 
-    balanceHistory.push({
-      label,
-      date: dateStr,
-      balance: Math.max(0, closing),
-    });
+    // Payments the confirmed bank balance already included have no balance of their own
+    if (closing !== null && closing !== undefined) {
+      balanceHistory.push({
+        label,
+        date: dateStr,
+        balance: Math.max(0, Number(closing) || 0),
+      });
+    }
 
     paymentBreakdownHistory.push({
       label,
@@ -342,8 +378,8 @@ export const buildLoanInsightSummary = (loan, payments = []) => {
   if (latestPayment) {
     const actPrin = latestPayment.actualPrincipal !== null && latestPayment.actualPrincipal !== undefined ? Number(latestPayment.actualPrincipal) : null;
     const actInt = latestPayment.actualInterest !== null && latestPayment.actualInterest !== undefined ? Number(latestPayment.actualInterest) : null;
-    const estPrin = Number(latestPayment.principalAmount || latestPayment.estimatedPrincipal) || 0;
-    const estInt = Number(latestPayment.interestAmount || latestPayment.estimatedInterest) || 0;
+    const estPrin = Number(latestPayment.principalAmount ?? latestPayment.estimatedPrincipal) || 0;
+    const estInt = Number(latestPayment.interestAmount ?? latestPayment.estimatedInterest) || 0;
 
     latestPaymentInsight = {
       amount: Number(latestPayment.paymentAmount || latestPayment.amount) || 0,

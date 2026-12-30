@@ -20,7 +20,6 @@ import {
   updatePayment,
   deletePayment,
   deletePaymentsForLoan,
-  deleteLoanPaymentWithRecalculation,
   selectAllPayments,
   selectPaymentsForLoan,
 } from '../../store/slices/loanPaymentsSlice';

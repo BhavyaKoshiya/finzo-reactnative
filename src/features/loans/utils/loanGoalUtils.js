@@ -1,8 +1,10 @@
+import { addMonths, differenceInCalendarMonths } from 'date-fns';
 import { GOAL_TYPES, GOAL_STATUS } from '../types/loanGoalTypes';
 import { getCurrentLoanBalance } from './paymentBalanceUtils';
 import { simulateLoanScenario, SCENARIO_TYPES } from './loanScenarioEngine';
 import { formatCurrency } from '../../../utils/financeFormatters';
-import { parseLocalDateStr, formatLoanDate } from './loanDateUtils';
+import { simulateSchedule } from './loanPrepaymentSimulation';
+import { formatLoanDate, toLocalDateKey } from './loanDateUtils';
 
 /**
  * Creates an informational baseline snapshot when a goal is established.
@@ -29,9 +31,31 @@ export const createGoalBaselineSnapshot = (loan, payments = []) => {
 };
 
 /**
+ * Whether a payment was made after a goal was set. Payments only have a date, so on the day the
+ * goal was set the time each of them was recorded decides.
+ */
+const isPaidSinceGoal = (payment, goal) => {
+  const goalDay = toLocalDateKey(goal.createdAt);
+  const paidOn = toLocalDateKey(payment.paymentDate || payment.createdAt);
+  if (!goalDay || !paidOn) return Boolean(paidOn);
+  if (paidOn !== goalDay) return paidOn > goalDay;
+  return !payment.createdAt || new Date(payment.createdAt) >= new Date(goal.createdAt);
+};
+
+/** How many months late the loan was going to be when the goal was set. */
+const getBaselineGapMonths = (baseline, targetMonths) => {
+  const schedule = simulateSchedule({
+    balance: Number(baseline?.outstandingBalance) || 0,
+    annualRate: baseline?.interestRate,
+    monthlyEmi: baseline?.currentEmi,
+  });
+  return schedule.warning ? 0 : schedule.months - targetMonths;
+};
+
+/**
  * Pure function to derive goal progress, status, and comparative metrics from authoritative loan ledger state.
  */
-export const deriveGoalProgress = ({ goal, loan, payments = [] }) => {
+export const deriveGoalProgress = ({ goal, loan, payments = [], now = new Date() }) => {
   if (!goal || !loan) {
     return {
       progressPercentage: 0,
@@ -64,7 +88,6 @@ export const deriveGoalProgress = ({ goal, loan, payments = [] }) => {
       const scheduledEmi = Number(loan.emiAmount) || 0;
 
       // Evaluate payments recorded in current month
-      const now = new Date();
       const currentYearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
       const currentMonthPayments = validPayments.filter((p) => {
@@ -98,15 +121,10 @@ export const deriveGoalProgress = ({ goal, loan, payments = [] }) => {
 
     case GOAL_TYPES.PREPAYMENT_TARGET: {
       const targetAmount = Number(goal.scenario.amount) || 0;
-      const goalCreatedAtDate = goal.createdAt ? new Date(goal.createdAt) : new Date(0);
 
       // Sum prepayments recorded on or after goal creation
       const prepaymentsMade = validPayments
-        .filter((p) => {
-          if (p.paymentType !== 'prepayment') return false;
-          const pDate = new Date(p.paymentDate || p.createdAt);
-          return pDate >= goalCreatedAtDate;
-        })
+        .filter((p) => p.paymentType === 'prepayment' && isPaidSinceGoal(p, goal))
         .reduce((sum, p) => sum + (Number(p.paymentAmount) || 0), 0);
 
       progressPercentage = targetAmount > 0 ? Math.min(100, Math.round((prepaymentsMade / targetAmount) * 100)) : 0;
@@ -154,30 +172,50 @@ export const deriveGoalProgress = ({ goal, loan, payments = [] }) => {
 
     case GOAL_TYPES.TARGET_PAYOFF_DATE: {
       const targetMonths = Number(goal.scenario.targetMonths) || 36;
+      const createdAt = goal.createdAt ? new Date(goal.createdAt) : now;
+      const monthsLeft = Math.max(0, targetMonths - Math.max(0, differenceInCalendarMonths(now, createdAt)));
+      const targetLabel = formatLoanDate(addMonths(createdAt, targetMonths), 'MMM yyyy');
+
+      if (currentBalance <= 0) {
+        onTrackStatus = 'completed';
+        statusText = 'Loan Paid Off';
+        progressPercentage = 100;
+        formattedProgress = `Paid off (Target: ${targetLabel})`;
+        break;
+      }
+
       const sim = simulateLoanScenario({
         loan,
         payments,
         scenario: { type: SCENARIO_TYPES.EXTRA_MONTHLY, extraMonthlyAmount: 0 },
+        startRefDate: now,
       });
 
-      const currentRemainingMonths = sim.estimatedRemainingMonths;
-      remainingAmount = Math.max(0, currentRemainingMonths - targetMonths);
+      if (!sim.success) {
+        onTrackStatus = 'behind';
+        statusText = 'EMI too low to pay off this loan';
+        formattedProgress = `No payoff date at the current EMI (Target: ${targetLabel})`;
+        break;
+      }
 
-      if (currentRemainingMonths <= targetMonths) {
+      remainingAmount = Math.max(0, sim.estimatedRemainingMonths - monthsLeft);
+      const monthsText = `${remainingAmount} month${remainingAmount === 1 ? '' : 's'}`;
+
+      if (remainingAmount === 0) {
         onTrackStatus = 'ahead';
         statusText = 'Ahead of Target Date';
         progressPercentage = 100;
-      } else if (currentRemainingMonths - targetMonths <= 6) {
-        onTrackStatus = 'on_track';
-        statusText = `~${remainingAmount} months gap`;
-        progressPercentage = 75;
       } else {
-        onTrackStatus = 'behind';
-        statusText = `~${remainingAmount} months behind target`;
-        progressPercentage = 40;
+        // Share of the delay at the start of the goal that has been made up since
+        const baselineGap = getBaselineGapMonths(goal.baselineSnapshot, targetMonths);
+        progressPercentage = baselineGap > 0
+          ? Math.min(99, Math.max(0, Math.round((1 - remainingAmount / baselineGap) * 100)))
+          : 0;
+        onTrackStatus = remainingAmount <= 6 ? 'on_track' : 'behind';
+        statusText = remainingAmount <= 6 ? `~${monthsText} gap` : `~${monthsText} behind target`;
       }
 
-      formattedProgress = `Current ${sim.estimatedPayoffDate} (Target: ${targetMonths} mos)`;
+      formattedProgress = `Current ${sim.estimatedPayoffDate} (Target: ${targetLabel})`;
       break;
     }
 

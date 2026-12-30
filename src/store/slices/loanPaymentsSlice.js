@@ -1,7 +1,5 @@
 import { createSlice, createSelector } from '@reduxjs/toolkit';
 import { isValidLoanPayment } from '../../features/loans/types/loanPaymentTypes';
-import { recalculateLoanBalanceFromPayments } from '../../features/loans/utils/paymentBalanceUtils';
-import { updateLoanProfile } from './loanProfilesSlice';
 
 const initialState = {
   payments: [],
@@ -65,42 +63,6 @@ export const {
   deletePaymentsForLoan,
   updateLoanPaymentsForLoan,
 } = loanPaymentsSlice.actions;
-
-/**
- * Thunk action to delete a payment and recalculate the loan's current estimated balance and remaining payment timeline.
- */
-export const deleteLoanPaymentWithRecalculation = ({ paymentId, loan }) => (dispatch, getState) => {
-  if (!paymentId || !loan) return;
-
-  const state = getState();
-  const allPayments = state.loanPayments?.payments || [];
-  const targetPayment = allPayments.find((p) => p.id === paymentId);
-  if (!targetPayment) return;
-
-  const remainingPayments = allPayments.filter((p) => p.id !== paymentId && p.loanId === loan.id);
-
-  // Recalculate remaining payments and final balance
-  const { finalEstimatedBalance, updatedPayments } = recalculateLoanBalanceFromPayments({
-    loan,
-    payments: remainingPayments,
-  });
-
-  // 1. Remove target payment
-  dispatch(deletePayment(paymentId));
-
-  // 2. Update remaining payment snapshots for this loan
-  if (updatedPayments.length > 0) {
-    dispatch(updateLoanPaymentsForLoan({ loanId: loan.id, payments: updatedPayments }));
-  }
-
-  // 3. Update loan profile's current outstanding balance
-  dispatch(
-    updateLoanProfile({
-      id: loan.id,
-      currentOutstandingPrincipal: finalEstimatedBalance,
-    })
-  );
-};
 
 // Base Input Selectors
 const selectRawPayments = (state) => state?.loanPayments?.payments;

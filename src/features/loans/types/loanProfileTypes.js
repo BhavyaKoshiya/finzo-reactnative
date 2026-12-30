@@ -1,7 +1,23 @@
+import { parseLocalDateStr, toLocalDateString } from '../utils/loanDateUtils';
+
 /**
  * Schema version for real user loan profile records.
  */
 export const LOAN_PROFILE_SCHEMA_VERSION = 1;
+
+const DEFAULT_REMINDER_DAYS = 3;
+
+/**
+ * Days before the due date to send a reminder. 0 means on the due date itself.
+ * @param {number|string|null} value
+ * @returns {number}
+ */
+export const toReminderDays = (value) => {
+  const days = Number(value);
+  return value === null || value === undefined || value === '' || isNaN(days) || days < 0
+    ? DEFAULT_REMINDER_DAYS
+    : days;
+};
 
 /**
  * Factory function to create a validated, normalized LoanProfile record.
@@ -24,8 +40,8 @@ export const createLoanProfile = ({
   lastBalanceConfirmationDate = null,
   originalTenure = { value: 0, unit: 'months' },
   remainingTenure = { value: 0, unit: 'months' },
-  loanStartDate = new Date().toISOString().split('T')[0],
-  nextEmiDate = new Date().toISOString().split('T')[0],
+  loanStartDate = toLocalDateString(),
+  nextEmiDate = toLocalDateString(),
   nextPaymentDate = null,
   dueDay = 5,
   remindersEnabled = true,
@@ -74,9 +90,9 @@ export const createLoanProfile = ({
     nextPaymentDate: nextPaymentDate ? String(nextPaymentDate).trim() : (nextEmiDate ? String(nextEmiDate).trim() : null),
     dueDay: dueDay !== undefined && dueDay !== null && !isNaN(Number(dueDay))
       ? Number(dueDay)
-      : (nextEmiDate ? (new Date(nextEmiDate).getDate() || 5) : 5),
+      : (nextEmiDate ? (parseLocalDateStr(nextEmiDate)?.getDate() || 5) : 5),
     remindersEnabled: Boolean(remindersEnabled),
-    reminderDaysBefore: Number(reminderDaysBefore) || 3,
+    reminderDaysBefore: toReminderDays(reminderDaysBefore),
     reminderTime: String(reminderTime || '09:00'),
     emiFrequency: String(emiFrequency || 'monthly'),
     processingFee: Number(processingFee) || 0,

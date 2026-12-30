@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, Switch } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Switch } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { ArrowLeft, Percent, TrendingUp, TrendingDown, Calendar, Building2, AlertTriangle, CheckCircle2 } from 'lucide-react-native';
 import ScreenContainer from '../../../components/containers/ScreenContainer';
@@ -10,13 +10,14 @@ import AppIcon from '../../../components/common/AppIcon';
 import PrimaryButton from '../../../components/buttons/PrimaryButton';
 import TextInputField from '../../../components/forms/TextInputField';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import { selectLoanProfileById, updateLoanProfile } from '../../../store/slices/loanProfilesSlice';
-import { addRateRevision } from '../../../store/slices/loanRateRevisionsSlice';
+import { selectLoanProfileById } from '../../../store/slices/loanProfilesSlice';
+import { saveRateRevision } from '../../../store/thunks/loanLedgerThunks';
 import { useRateRevisionForm } from '../hooks/useRateRevisionForm';
 import { RATE_ADJUSTMENT_STRATEGIES, RATE_ADJUSTMENT_STRATEGY_OPTIONS } from '../types/rateRevisionTypes';
 import { formatCurrency, getCurrencySymbol, isIndianCurrency } from '../../../utils/financeFormatters';
 import AdPlacement from '../../../components/ads/AdPlacement';
 import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
+import AppAlert from '../../../services/appAlert';
 
 export const AddRateRevisionScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
@@ -49,20 +50,15 @@ export const AddRateRevisionScreen = ({ route, navigation }) => {
       return;
     }
 
-    const revisionRecord = form.buildRevisionRecord();
-    dispatch(addRateRevision(revisionRecord));
+    dispatch(
+      saveRateRevision({
+        loanId: loan.id,
+        revision: form.buildRevisionRecord(),
+        profileUpdates: form.calculationResult.profileUpdates,
+      })
+    );
 
-    // Update the loan profile with new interest rate and revised EMI/tenure
-    if (form.calculationResult.profileUpdates && Object.keys(form.calculationResult.profileUpdates).length > 0) {
-      dispatch(
-        updateLoanProfile({
-          id: loan.id,
-          ...form.calculationResult.profileUpdates,
-        })
-      );
-    }
-
-    Alert.alert(
+    AppAlert.success(
       'Rate Revision Logged',
       `Interest rate updated to ${form.newRate}%. Loan profile adjusted successfully.`,
       [{ text: 'OK', onPress: () => navigation.goBack() }]
@@ -127,7 +123,7 @@ export const AddRateRevisionScreen = ({ route, navigation }) => {
             keyboardType="decimal-pad"
             value={form.newRate}
             onChangeText={form.setNewRate}
-            error={form.errors.newRate}
+            errorText={form.errors.newRate}
             helperText="Enter the revised floating interest rate from your bank"
           />
 
@@ -171,7 +167,7 @@ export const AddRateRevisionScreen = ({ route, navigation }) => {
             placeholder="YYYY-MM-DD"
             value={form.effectiveDate}
             onChangeText={form.setEffectiveDate}
-            error={form.errors.effectiveDate}
+            errorText={form.errors.effectiveDate}
             helperText="Date from which the bank implemented the revised rate"
           />
         </AppCard>
@@ -341,7 +337,7 @@ export const AddRateRevisionScreen = ({ route, navigation }) => {
                   keyboardType="numeric"
                   value={form.exactNewEmi}
                   onChangeText={form.setExactNewEmi}
-                  error={form.errors.exactNewEmi}
+                  errorText={form.errors.exactNewEmi}
                   helperText="Leave empty to use LoanPilot's calculated EMI"
                 />
               ) : (
@@ -351,7 +347,7 @@ export const AddRateRevisionScreen = ({ route, navigation }) => {
                   keyboardType="numeric"
                   value={form.exactNewTenureMonths}
                   onChangeText={form.setExactNewTenureMonths}
-                  error={form.errors.exactNewTenureMonths}
+                  errorText={form.errors.exactNewTenureMonths}
                   helperText="Leave empty to use LoanPilot's calculated tenure"
                 />
               )}

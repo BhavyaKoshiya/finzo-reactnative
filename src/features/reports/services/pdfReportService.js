@@ -2,6 +2,7 @@ import RNHTMLtoPDF, { generatePDF } from 'react-native-html-to-pdf';
 import { Share } from 'react-native';
 import buildReportPdfHtml from '../templates/pdfHtmlRenderer';
 import logger from '../../../services/logger';
+import { toLocalDateString } from '../../loans/utils/loanDateUtils';
 
 /**
  * PDF Report Service for LoanPilot.
@@ -20,7 +21,7 @@ export const generateReportPdf = async (reportModel) => {
   }
 
   const sanitizedTitle = (reportModel.title || 'LoanPilot_Report').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const dateSuffix = reportModel.generatedAtISO || new Date().toISOString().split('T')[0];
+  const dateSuffix = reportModel.generatedAtISO || toLocalDateString();
   const fileName = reportModel.fileName || `LoanPilot_${sanitizedTitle}_${dateSuffix}`;
 
   logger.info('Initiating PDF report generation', { title: reportModel.title, fileName });

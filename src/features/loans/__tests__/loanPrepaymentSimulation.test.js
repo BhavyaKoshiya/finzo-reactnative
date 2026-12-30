@@ -168,7 +168,7 @@ describe('Phase 16.5 — Loan Prepayment Simulation Utility Engine', () => {
   });
 
   describe('6. Edge Cases & Low EMI Handling', () => {
-    test('returns warning when EMI cannot cover monthly interest', () => {
+    test('returns an error when EMI cannot cover monthly interest', () => {
       const lowEmiLoan = {
         ...sampleLoan,
         currentOutstandingPrincipal: 1000000,
@@ -189,8 +189,8 @@ describe('Phase 16.5 — Loan Prepayment Simulation Utility Engine', () => {
         prepaymentAmount: 50000,
       });
 
-      expect(result.success).toBe(true);
-      expect(result.warning).toContain('cover monthly interest');
+      expect(result.success).toBe(false);
+      expect(result.errors[0].message).toContain('does not cover the monthly interest');
     });
 
     test('returns error for invalid prepayment amounts', () => {

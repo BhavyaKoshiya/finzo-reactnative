@@ -1,4 +1,6 @@
+import { differenceInCalendarDays } from 'date-fns';
 import { PAYMENT_TYPES } from '../constants/loanPaymentConstants';
+import { parseLocalDateStr, toLocalDateKey } from './loanDateUtils';
 
 /**
  * Safely constrains a due day to an integer between 1 and 31.
@@ -55,7 +57,7 @@ export const getDueDateForMonth = (dueDay, year, monthIndex) => {
  * @returns {string} Next due date as YYYY-MM-DD
  */
 export const calculateNextDueDate = (dueDay, relativeDate = new Date()) => {
-  const refDate = relativeDate instanceof Date ? relativeDate : new Date(relativeDate);
+  const refDate = relativeDate instanceof Date ? relativeDate : (parseLocalDateStr(relativeDate) || new Date(NaN));
   const validRefDate = isNaN(refDate.getTime()) ? new Date() : refDate;
 
   const currentYear = validRefDate.getFullYear();
@@ -91,8 +93,7 @@ export const getNextLoanPaymentDate = (loan, relativeDate = new Date()) => {
   if (!loan) return calculateNextDueDate(5, relativeDate);
 
   if (loan.nextPaymentDate && typeof loan.nextPaymentDate === 'string') {
-    const customDate = new Date(loan.nextPaymentDate);
-    if (!isNaN(customDate.getTime())) {
+    if (parseLocalDateStr(loan.nextPaymentDate)) {
       return loan.nextPaymentDate.split('T')[0];
     }
   }
@@ -124,6 +125,92 @@ export const getPaymentPeriodKey = (loanId, dateOrPeriod) => {
   return `${safeId}_${period}`;
 };
 
+/** Day of the month a loan's EMI is due. */
+export const getLoanDueDay = (loan) => {
+  if (Number(loan?.dueDay) >= 1 && Number(loan.dueDay) <= 31) return normalizeDueDay(loan.dueDay);
+  return parseLocalDateStr(loan?.nextEmiDate)?.getDate() || 5;
+};
+
+// Months are counted as year * 12 + month so that neighbours are always one apart
+const toMonthNumber = (dateKey) => {
+  const [year, month] = dateKey.split('-').map(Number);
+  return year * 12 + month - 1;
+};
+const getDueDateOfMonth = (dueDay, monthNumber) => (
+  getDueDateForMonth(dueDay, Math.floor(monthNumber / 12), monthNumber % 12)
+);
+const getDaysBetween = (laterKey, earlierKey) => (
+  differenceInCalendarDays(parseLocalDateStr(laterKey), parseLocalDateStr(earlierKey))
+);
+
+/** Month of the first EMI LoanPilot tracks: the first due date on or after the loan's next EMI date. */
+const getFirstTrackedMonth = (loan) => {
+  const dateKey = toLocalDateKey(loan?.nextEmiDate);
+  if (!dateKey) return null;
+  // The form fills in the day the loan was added. When that month's due date had already passed,
+  // its EMI was never LoanPilot's to track.
+  const month = toMonthNumber(dateKey);
+  return dateKey > getDueDateOfMonth(getLoanDueDay(loan), month) ? month + 1 : month;
+};
+
+/**
+ * Whether a month's EMI was missed, as far as the records tell: the month before it was paid, or
+ * it is the first one tracked. Loans without recorded payments give no such evidence.
+ */
+const isMissedMonth = (month, paidMonths, firstTracked) => (
+  !paidMonths.has(month)
+  && (firstTracked === null || month >= firstTracked)
+  && (month === firstTracked || paidMonths.has(month - 1))
+);
+
+/**
+ * Works out which months' EMIs the recorded payments cover. A payment counts for the due date
+ * entered with it. Otherwise it counts for its own month or, when that is nearer, the next due
+ * date: an EMI paid on 30 November covers the one due on 5 December. An EMI missed the month
+ * before comes first.
+ * @param {Object} loan
+ * @param {Array} payments
+ * @returns {Set<number>} Month numbers (year * 12 + month index)
+ */
+const getPaidMonths = (loan, payments) => {
+  const dueDay = getLoanDueDay(loan);
+  const firstTracked = getFirstTrackedMonth(loan);
+  const paidMonths = new Set();
+
+  // Regular EMI and Custom Payments satisfy the monthly period. Prepayments & Balance Corrections do NOT replace scheduled monthly EMIs.
+  const isRegular = (p) => p.paymentType === PAYMENT_TYPES.REGULAR_EMI || p.paymentType === 'emi';
+  const emiPayments = payments.filter((p) => (
+    String(p.loanId) === String(loan.id)
+    && (isRegular(p) || p.paymentType === PAYMENT_TYPES.CUSTOM_PAYMENT)
+    && toLocalDateKey(p.paymentDate || p.dueDate)
+  ));
+
+  const [withDueDate, withoutDueDate] = [true, false].map((hasDueDate) => (
+    emiPayments.filter((p) => Boolean(toLocalDateKey(p.dueDate)) === hasDueDate)
+  ));
+  withDueDate.forEach((p) => paidMonths.add(toMonthNumber(toLocalDateKey(p.dueDate))));
+
+  withoutDueDate
+    .map((p) => ({ payment: p, paidOn: toLocalDateKey(p.paymentDate) }))
+    .sort((a, b) => a.paidOn.localeCompare(b.paidOn))
+    .forEach(({ payment, paidOn }) => {
+      const paidMonth = toMonthNumber(paidOn);
+      const getDistance = (month) => Math.abs(getDaysBetween(paidOn, getDueDateOfMonth(dueDay, month)));
+      const nearest = getDistance(paidMonth + 1) < getDistance(paidMonth) ? paidMonth + 1 : paidMonth;
+
+      const isBeforeDueDate = paidOn < getDueDateOfMonth(dueDay, nearest);
+      if (isBeforeDueDate && isMissedMonth(nearest - 1, paidMonths, firstTracked)) {
+        paidMonths.add(nearest - 1);
+      } else if (paidMonths.has(nearest) && isRegular(payment)) {
+        paidMonths.add(nearest + 1);
+      } else {
+        paidMonths.add(nearest);
+      }
+    });
+
+  return paidMonths;
+};
+
 /**
  * Determines whether a scheduled EMI payment has been satisfied for a given month period.
  * Standalone prepayments do NOT satisfy a scheduled EMI.
@@ -134,25 +221,9 @@ export const getPaymentPeriodKey = (loanId, dateOrPeriod) => {
  */
 export const isPaymentPeriodSatisfied = (loan, payments = [], periodKey) => {
   if (!loan || !Array.isArray(payments)) return false;
-
-  const targetLoanId = String(loan.id);
-  const parts = String(periodKey || '').split('_');
-  const targetPeriod = parts[parts.length - 1];
-
-  const loanPayments = payments.filter((p) => String(p.loanId) === targetLoanId);
-
-  return loanPayments.some((p) => {
-    // Regular EMI and Custom Payments satisfy the monthly period. Prepayments & Balance Corrections do NOT replace scheduled monthly EMIs.
-    const isEmiType = p.paymentType === PAYMENT_TYPES.REGULAR_EMI ||
-      p.paymentType === 'regular_emi' ||
-      p.paymentType === 'emi' ||
-      p.paymentType === PAYMENT_TYPES.CUSTOM_PAYMENT ||
-      p.paymentType === 'custom_payment';
-    if (!isEmiType) return false;
-
-    const paymentDateStr = (p.paymentDate || p.dueDate || '').substring(0, 7);
-    return paymentDateStr === targetPeriod;
-  });
+  const targetPeriod = String(periodKey || '').split('_').pop();
+  if (!/^\d{4}-\d{2}/.test(targetPeriod)) return false;
+  return getPaidMonths(loan, payments).has(toMonthNumber(targetPeriod));
 };
 
 /**
@@ -186,51 +257,38 @@ export const getPaymentStatus = (loan, payments = [], relativeDate = new Date())
     };
   }
 
-  const refDate = relativeDate instanceof Date ? relativeDate : new Date(relativeDate);
+  const refDate = relativeDate instanceof Date ? relativeDate : (parseLocalDateStr(relativeDate) || new Date(NaN));
   const todayStr = formatDateISO(refDate);
-  const refYear = refDate.getFullYear();
-  const refMonth = refDate.getMonth();
-  const todayTime = new Date(todayStr).getTime();
-
-  const effectiveDueDay = loan.dueDay && Number(loan.dueDay) >= 1 && Number(loan.dueDay) <= 31
-    ? normalizeDueDay(loan.dueDay)
-    : (loan.nextEmiDate ? (new Date(loan.nextEmiDate).getDate() || 5) : 5);
+  const effectiveDueDay = getLoanDueDay(loan);
+  const paidMonths = getPaidMonths(loan, Array.isArray(payments) ? payments : []);
 
   // 1. Evaluate target due date
-  let targetDueDateStr = null;
-  if (loan.nextEmiDate && typeof loan.nextEmiDate === 'string') {
-    const nextDateObj = new Date(loan.nextEmiDate);
-    if (!isNaN(nextDateObj.getTime())) {
-      const nextDateISO = formatDateISO(nextDateObj);
-      const nextDateTime = new Date(nextDateISO).getTime();
-      if (nextDateTime > todayTime) {
-        targetDueDateStr = nextDateISO;
-      }
-    }
-  }
-
-  if (!targetDueDateStr) {
-    targetDueDateStr = getDueDateForMonth(effectiveDueDay, refYear, refMonth);
+  let targetDueDateStr = toLocalDateKey(loan.nextEmiDate);
+  if (!targetDueDateStr || targetDueDateStr <= todayStr) {
+    const firstTracked = getFirstTrackedMonth(loan);
+    const thisMonth = Math.max(toMonthNumber(todayStr), firstTracked ?? 0);
+    // Last month's EMI stays overdue until it is recorded or this month's is
+    const isLastMonthOverdue = !paidMonths.has(thisMonth)
+      && isMissedMonth(thisMonth - 1, paidMonths, firstTracked);
+    targetDueDateStr = getDueDateOfMonth(effectiveDueDay, isLastMonthOverdue ? thisMonth - 1 : thisMonth);
   }
 
   const currentPeriodKey = getPaymentPeriodKey(loan.id, targetDueDateStr);
-  const isCurrentSatisfied = isPaymentPeriodSatisfied(loan, payments, currentPeriodKey);
-  const currentDueTime = new Date(targetDueDateStr).getTime();
+  const isCurrentSatisfied = paidMonths.has(toMonthNumber(targetDueDateStr));
+  const daysUntilDue = getDaysBetween(targetDueDateStr, todayStr);
 
   if (!isCurrentSatisfied) {
-    if (todayTime > currentDueTime) {
+    if (daysUntilDue < 0) {
       // Due date has passed and is unpaid -> OVERDUE
-      const diffMs = todayTime - currentDueTime;
-      const daysOverdue = Math.round(diffMs / (1000 * 60 * 60 * 24));
       return {
         status: 'overdue',
         isCurrentPeriodPaid: false,
-        daysOverdue,
+        daysOverdue: -daysUntilDue,
         daysRemaining: 0,
         nextDueDate: targetDueDateStr,
         periodKey: currentPeriodKey,
       };
-    } else if (todayTime === currentDueTime) {
+    } else if (daysUntilDue === 0) {
       // Due date is TODAY
       return {
         status: 'due_today',
@@ -242,13 +300,11 @@ export const getPaymentStatus = (loan, payments = [], relativeDate = new Date())
       };
     } else {
       // Due date is in future -> UPCOMING
-      const diffMs = currentDueTime - todayTime;
-      const daysRemaining = Math.round(diffMs / (1000 * 60 * 60 * 24));
       return {
         status: 'upcoming',
         isCurrentPeriodPaid: false,
         daysOverdue: 0,
-        daysRemaining,
+        daysRemaining: daysUntilDue,
         nextDueDate: targetDueDateStr,
         periodKey: currentPeriodKey,
       };
@@ -256,17 +312,10 @@ export const getPaymentStatus = (loan, payments = [], relativeDate = new Date())
   }
 
   // 2. Current target period is satisfied -> check next month's due date
-  const [tYear, tMonth] = targetDueDateStr.split('-').map((v) => parseInt(v, 10));
-  let nextMonthYear = tYear;
-  let nextMonth = tMonth; // 1-indexed, so tMonth (e.g. 8 for August) is next month's 0-indexed index (Sept is index 8)
-  if (nextMonth > 11) {
-    nextMonth = 0;
-    nextMonthYear += 1;
-  }
-
-  const nextMonthDueDate = getDueDateForMonth(effectiveDueDay, nextMonthYear, nextMonth);
+  const nextMonth = toMonthNumber(targetDueDateStr) + 1;
+  const nextMonthDueDate = getDueDateOfMonth(effectiveDueDay, nextMonth);
   const nextPeriodKey = getPaymentPeriodKey(loan.id, nextMonthDueDate);
-  const isNextSatisfied = isPaymentPeriodSatisfied(loan, payments, nextPeriodKey);
+  const isNextSatisfied = paidMonths.has(nextMonth);
 
   if (isNextSatisfied) {
     return {
@@ -279,15 +328,11 @@ export const getPaymentStatus = (loan, payments = [], relativeDate = new Date())
     };
   }
 
-  const nextDueTime = new Date(nextMonthDueDate).getTime();
-  const diffMs = nextDueTime - todayTime;
-  const daysRemaining = Math.round(diffMs / (1000 * 60 * 60 * 24));
-
   return {
     status: 'upcoming',
     isCurrentPeriodPaid: true,
     daysOverdue: 0,
-    daysRemaining,
+    daysRemaining: getDaysBetween(nextMonthDueDate, todayStr),
     nextDueDate: nextMonthDueDate,
     periodKey: nextPeriodKey,
   };
@@ -304,7 +349,7 @@ export const getReminderDate = (dueDateStr, reminderDaysBefore = 3, reminderTime
   const [year, month, day] = dueDateStr.split('-').map((v) => parseInt(v, 10));
   const [hours, minutes] = (reminderTimeStr || '09:00').split(':').map((v) => parseInt(v, 10));
 
-  const targetDate = new Date(year, month - 1, day, hours || 9, minutes || 0, 0);
+  const targetDate = new Date(year, month - 1, day, isNaN(hours) ? 9 : hours, minutes || 0, 0);
   targetDate.setDate(targetDate.getDate() - (Number(reminderDaysBefore) || 0));
 
   return targetDate;

@@ -1,8 +1,12 @@
 import { formatCurrency } from '../../../utils/financeFormatters';
 import {
+  calculateNextDueDate,
+  getLoanDueDay,
+  getPaymentPeriodKey,
   getPaymentStatus,
   getReminderDate,
 } from '../utils/loanReminderUtils';
+import { toReminderDays } from '../types/loanProfileTypes';
 import {
   scheduleTriggerNotification,
   cancelTriggerNotification,
@@ -77,14 +81,17 @@ export const loanReminderService = {
 
     // 3. Payment Status & Period Check
     const statusObj = getPaymentStatus(loan, payments);
-    const { status, nextDueDate, periodKey, isCurrentPeriodPaid } = statusObj;
+    const { status, isCurrentPeriodPaid } = statusObj;
+    // An overdue EMI must not hold back the reminder for the next one
+    const nextDueDate = status === 'overdue' ? calculateNextDueDate(getLoanDueDay(loan)) : statusObj.nextDueDate;
+    const periodKey = getPaymentPeriodKey(loan.id, nextDueDate);
 
     if (status === 'paid' || status === 'paid_off' || isCurrentPeriodPaid) {
       await this.cancelLoanReminder(loan.id);
       return null;
     }
 
-    const reminderDaysBefore = Number(loan.reminderDaysBefore) || 3;
+    const reminderDaysBefore = toReminderDays(loan.reminderDaysBefore);
     const notifId = getNotificationId(loan.id, periodKey, `${reminderDaysBefore}d`);
 
     // 4. Calculate Scheduled Reminder Date

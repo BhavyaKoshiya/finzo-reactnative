@@ -1,4 +1,5 @@
 import { PAYMENT_TYPES, BALANCE_SOURCES, PREPAYMENT_STRATEGIES } from '../constants/loanPaymentConstants';
+import { toLocalDateString } from '../utils/loanDateUtils';
 
 export const LOAN_PAYMENT_SCHEMA_VERSION = 1;
 
@@ -12,11 +13,13 @@ export const createLoanPayment = ({
   schemaVersion = LOAN_PAYMENT_SCHEMA_VERSION,
   loanId = '',
   amount = 0,
-  paymentDate = new Date().toISOString().split('T')[0],
+  paymentDate = toLocalDateString(),
   dueDate = null,
   paymentType = PAYMENT_TYPES.REGULAR_EMI,
   principalAmount = null,
   interestAmount = null,
+  actualPrincipal = null,
+  actualInterest = null,
   feesAmount = null,
   penaltyAmount = null,
   penaltyReason = null,
@@ -32,6 +35,7 @@ export const createLoanPayment = ({
   brokenPeriodInterest = null,
   exactNewEmi = null,
   exactNewTenureMonths = null,
+  loanTerms = null,
   note = '',
   createdAt = new Date().toISOString(),
   updatedAt = new Date().toISOString(),
@@ -42,6 +46,13 @@ export const createLoanPayment = ({
     : null;
   const numInterest = interestAmount !== null && interestAmount !== undefined && !isNaN(Number(interestAmount))
     ? Number(interestAmount)
+    : null;
+  // Figures the user copied from the bank statement; null means LoanPilot's estimate applies
+  const numActualPrincipal = actualPrincipal !== null && actualPrincipal !== undefined && actualPrincipal !== '' && !isNaN(Number(actualPrincipal))
+    ? Math.max(0, Number(actualPrincipal))
+    : null;
+  const numActualInterest = actualInterest !== null && actualInterest !== undefined && actualInterest !== '' && !isNaN(Number(actualInterest))
+    ? Math.max(0, Number(actualInterest))
     : null;
   const rawPenalty = penaltyAmount !== null && penaltyAmount !== undefined && !isNaN(Number(penaltyAmount))
     ? Number(penaltyAmount)
@@ -97,6 +108,8 @@ export const createLoanPayment = ({
     estimatedPrincipal: numPrincipal,
     interestAmount: numInterest,
     estimatedInterest: numInterest,
+    actualPrincipal: numActualPrincipal,
+    actualInterest: numActualInterest,
     feesAmount: numFees,
     penaltyAmount: numPenalty,
     penaltyReason: penaltyReason ? String(penaltyReason).trim() : null,
@@ -114,6 +127,8 @@ export const createLoanPayment = ({
     brokenPeriodInterest: numBrokenPeriodInterest,
     exactNewEmi: numExactNewEmi,
     exactNewTenureMonths: numExactNewTenure,
+    // EMI, rate and tenure before and after this prepayment, so deleting it can undo them
+    loanTerms: loanTerms && typeof loanTerms === 'object' ? loanTerms : null,
     note: String(note || '').trim(),
     createdAt,
     updatedAt,

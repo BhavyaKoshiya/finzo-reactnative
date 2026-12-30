@@ -3,6 +3,7 @@ import { useDispatch } from 'react-redux';
 import { addLoanProfile, updateLoanProfile } from '../../../store/slices/loanProfilesSlice';
 import { createLoanProfile } from '../types/loanProfileTypes';
 import { validateLoanProfileInput } from '../utils/loanProfileValidation';
+import { toLocalDateString } from '../utils/loanDateUtils';
 
 export const useLoanProfileForm = (initialProfile = null, onSuccess = null) => {
   const dispatch = useDispatch();
@@ -38,10 +39,10 @@ export const useLoanProfileForm = (initialProfile = null, onSuccess = null) => {
     initialProfile?.remainingTenure?.unit || 'months'
   );
   const [loanStartDate, setLoanStartDate] = useState(
-    initialProfile?.loanStartDate || new Date().toISOString().split('T')[0]
+    initialProfile?.loanStartDate || toLocalDateString()
   );
   const [nextEmiDate, setNextEmiDate] = useState(
-    initialProfile?.nextEmiDate || new Date().toISOString().split('T')[0]
+    initialProfile?.nextEmiDate || toLocalDateString()
   );
   const [processingFee, setProcessingFee] = useState(
     initialProfile?.processingFee ? String(initialProfile.processingFee) : ''
@@ -79,8 +80,8 @@ export const useLoanProfileForm = (initialProfile = null, onSuccess = null) => {
       setOriginalTenureUnit(initialProfile.originalTenure?.unit || 'months');
       setRemainingTenureValue(initialProfile.remainingTenure?.value ? String(initialProfile.remainingTenure.value) : '');
       setRemainingTenureUnit(initialProfile.remainingTenure?.unit || 'months');
-      setLoanStartDate(initialProfile.loanStartDate || new Date().toISOString().split('T')[0]);
-      setNextEmiDate(initialProfile.nextEmiDate || new Date().toISOString().split('T')[0]);
+      setLoanStartDate(initialProfile.loanStartDate || toLocalDateString());
+      setNextEmiDate(initialProfile.nextEmiDate || toLocalDateString());
       setProcessingFee(initialProfile.processingFee ? String(initialProfile.processingFee) : '');
       setNotes(initialProfile.notes || '');
       setIsPrimary(Boolean(initialProfile.isPrimary));
@@ -203,8 +204,8 @@ export const useLoanProfileForm = (initialProfile = null, onSuccess = null) => {
     setOriginalTenureUnit('months');
     setRemainingTenureValue('');
     setRemainingTenureUnit('months');
-    setLoanStartDate(new Date().toISOString().split('T')[0]);
-    setNextEmiDate(new Date().toISOString().split('T')[0]);
+    setLoanStartDate(toLocalDateString());
+    setNextEmiDate(toLocalDateString());
     setProcessingFee('');
     setNotes('');
     setIsPrimary(false);

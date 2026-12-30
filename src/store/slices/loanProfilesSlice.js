@@ -1,5 +1,5 @@
 import { createSlice, createSelector } from '@reduxjs/toolkit';
-import { isValidLoanProfile } from '../../features/loans/types/loanProfileTypes';
+import { isValidLoanProfile, toReminderDays } from '../../features/loans/types/loanProfileTypes';
 
 const initialState = {
   profiles: [],
@@ -29,7 +29,7 @@ const loanProfilesSlice = createSlice({
         ledgerVersion: Number(newProfile.ledgerVersion) || 1,
         balanceSource: newProfile.balanceSource || 'bank_confirmed',
         userConfirmedBalance: newProfile.currentOutstandingPrincipal,
-        lastBalanceConfirmationDate: newProfile.lastBalanceConfirmationDate || new Date().toISOString(),
+        lastBalanceConfirmationDate: newProfile.lastBalanceConfirmationDate || newProfile.loanStartDate || null,
       });
     },
 
@@ -133,7 +133,7 @@ const loanProfilesSlice = createSlice({
 
       if (dueDay !== undefined) target.dueDay = Number(dueDay) || 5;
       if (remindersEnabled !== undefined) target.remindersEnabled = Boolean(remindersEnabled);
-      if (reminderDaysBefore !== undefined) target.reminderDaysBefore = Number(reminderDaysBefore) || 3;
+      if (reminderDaysBefore !== undefined) target.reminderDaysBefore = toReminderDays(reminderDaysBefore);
       if (reminderTime !== undefined) target.reminderTime = String(reminderTime || '09:00');
       if (nextPaymentDate !== undefined) target.nextPaymentDate = nextPaymentDate;
 

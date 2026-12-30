@@ -7,10 +7,38 @@ import {
 } from 'date-fns';
 
 /**
- * Calculates next EMI status based on target date vs reference date.
- * @param {string|Date} nextEmiDate
- * @param {Date} [referenceDate=new Date()]
- * @returns {Object} { nextEmiDate, daysUntilPayment, isDueToday, isPastDue, isUpcoming, formattedDate }
+ * Formats a Date as YYYY-MM-DD in the device's own time zone.
+ * `toISOString()` gives the UTC day, which is yesterday in India before 5:30 AM and
+ * tomorrow in the US in the evening.
+ * @param {Date} [date=new Date()]
+ * @returns {string}
+ */
+export const toLocalDateString = (date = new Date()) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+/**
+ * Local calendar day (YYYY-MM-DD) of a date-only string or a full timestamp.
+ * @param {string|Date|null} value
+ * @returns {string|null}
+ */
+export const toLocalDateKey = (value) => {
+  if (!value) return null;
+  if (typeof value === 'string' && !value.includes('T')) {
+    const local = parseLocalDateStr(value);
+    return local && isValid(local) ? toLocalDateString(local) : null;
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  return isValid(date) ? toLocalDateString(date) : null;
+};
+
+/**
+ * Parses a date string as a day in the device's own time zone.
+ * @param {string|Date} dateString
+ * @returns {Date|null}
  */
 export const parseLocalDateStr = (dateString) => {
   if (!dateString) return null;

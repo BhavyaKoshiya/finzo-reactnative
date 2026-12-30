@@ -1,6 +1,6 @@
 import { toDecimal, decimalToNumber } from './decimal';
 import { roundPercentage } from './rounding';
-import { createSuccessResult, createErrorResult, normalizeNumberInput, ERROR_CODES } from './validation';
+import { createSuccessResult, createErrorResult, createTooLargeError, normalizeNumberInput, ERROR_CODES } from './validation';
 import { formatPercentage } from '../../utils/financeFormatters';
 
 export { formatPercentage };
@@ -33,6 +33,7 @@ export const percentageOf = (value, percentage) => {
   const decVal = toDecimal(v);
   const decPct = toDecimal(p);
   const result = decVal.times(decPct).dividedBy(100);
+  if (!isFinite(decimalToNumber(result))) return createErrorResult(createTooLargeError('value'));
 
   return createSuccessResult({
     value: v,
@@ -79,6 +80,7 @@ export const percentageChange = (oldValue, newValue) => {
   const pctChange = change.dividedBy(decOld.abs()).times(100);
 
   const roundedPct = roundPercentage(pctChange);
+  if (!isFinite(roundedPct) || !isFinite(decimalToNumber(change))) return createErrorResult(createTooLargeError('newValue'));
   const isIncrease = decNew.greaterThan(decOld);
 
   return createSuccessResult({
@@ -91,7 +93,7 @@ export const percentageChange = (oldValue, newValue) => {
 };
 
 /**
- * Calculates percentage difference between two values: (|valA - valB| / ((valA + valB)/2)) * 100
+ * Calculates percentage difference between two values: (|valA - valB| / ((|valA| + |valB|)/2)) * 100
  * @param {number|string} valA
  * @param {number|string} valB
  * @returns {Object} Result contract
@@ -117,7 +119,7 @@ export const percentageDifference = (valA, valB) => {
 
   const decA = toDecimal(numA);
   const decB = toDecimal(numB);
-  const average = decA.plus(decB).dividedBy(2);
+  const average = decA.abs().plus(decB.abs()).dividedBy(2);
 
   if (average.isZero()) {
     return createSuccessResult({
@@ -129,7 +131,8 @@ export const percentageDifference = (valA, valB) => {
   }
 
   const absDiff = decA.minus(decB).abs();
-  const pctDiff = absDiff.dividedBy(average.abs()).times(100);
+  if (!isFinite(decimalToNumber(absDiff))) return createErrorResult(createTooLargeError('valA'));
+  const pctDiff = absDiff.dividedBy(average).times(100);
 
   return createSuccessResult({
     valA: numA,

@@ -3,7 +3,6 @@ import loanProfilesReducer, {
 } from '../../../store/slices/loanProfilesSlice';
 import loanPaymentsReducer, {
   addPayment,
-  deleteLoanPaymentWithRecalculation,
   selectPaymentsForLoan,
 } from '../../../store/slices/loanPaymentsSlice';
 import { createLoanProfile } from '../types/loanProfileTypes';
@@ -29,7 +28,7 @@ describe('LoanPilot Payment Deletion Balance Recalculation Tests', () => {
   // 1. Delete last regular EMI
   test('1. Deleting last regular EMI restores previous opening balance and updates payment count', () => {
     // Payment 1: 20,000 EMI on 10,00,000 @ 8.5%
-    // Interest = round(1000000 * 0.085/12) = 7083. Principal = 12917. Closing = 987083.
+    // Interest = 1000000 * 0.085/12 = 7083.33. Principal = 12916.67. Closing = 987083.33.
     const pay1 = createLoanPayment({
       id: 'p1',
       loanId: 'l1',
@@ -52,9 +51,9 @@ describe('LoanPilot Payment Deletion Balance Recalculation Tests', () => {
   // 2. Delete middle payment (A, B, C -> delete B)
   test('2. Deleting middle payment recalculates subsequent payments from balance after A', () => {
     // Starting: 10,00,000 @ 8.5%
-    // Pay A (2026-08-01): 20,000 EMI -> Int: 7083, Prin: 12917, Bal: 987083
-    // Pay B (2026-09-01): 20,000 EMI -> Int: round(987083 * 0.085/12) = 6992. Prin: 13008, Bal: 974075
-    // Pay C (2026-10-01): 20,000 EMI -> Int: round(974075 * 0.085/12) = 6900. Prin: 13100, Bal: 960975
+    // Pay A (2026-08-01): 20,000 EMI -> Int: 7083.33, Prin: 12916.67, Bal: 987083.33
+    // Pay B (2026-09-01): 20,000 EMI -> Int: 6991.84. Prin: 13008.16, Bal: 974075.17
+    // Pay C (2026-10-01): 20,000 EMI -> Int: 6899.70. Prin: 13100.30, Bal: 960974.87
 
     const payA = createLoanPayment({ id: 'pA', loanId: 'l1', amount: 20000, paymentDate: '2026-08-01', paymentType: PAYMENT_TYPES.REGULAR_EMI });
     const payB = createLoanPayment({ id: 'pB', loanId: 'l1', amount: 20000, paymentDate: '2026-09-01', paymentType: PAYMENT_TYPES.REGULAR_EMI });
@@ -70,14 +69,14 @@ describe('LoanPilot Payment Deletion Balance Recalculation Tests', () => {
     expect(updatedPayments[0].id).toBe('pA');
     expect(updatedPayments[1].id).toBe('pC');
 
-    // Pay A closing balance: 987083
-    expect(updatedPayments[0].outstandingAfter).toBe(987083);
-    // Pay C opening balance must now be 987083 (recalculated from A)
-    expect(updatedPayments[1].outstandingBefore).toBe(987083);
-    // Pay C Int: 6992, Prin: 13008, Closing: 974075
-    expect(updatedPayments[1].interestAmount).toBe(6992);
-    expect(updatedPayments[1].principalAmount).toBe(13008);
-    expect(finalEstimatedBalance).toBe(974075);
+    // Pay A closing balance: 987083.33
+    expect(updatedPayments[0].outstandingAfter).toBe(987083.33);
+    // Pay C opening balance must now be 987083.33 (recalculated from A)
+    expect(updatedPayments[1].outstandingBefore).toBe(987083.33);
+    // Pay C Int: 6991.84, Prin: 13008.16, Closing: 974075.17
+    expect(updatedPayments[1].interestAmount).toBe(6991.84);
+    expect(updatedPayments[1].principalAmount).toBe(13008.16);
+    expect(finalEstimatedBalance).toBe(974075.17);
   });
 
   // 3. Delete first payment (A, B, C -> delete A)
@@ -96,10 +95,10 @@ describe('LoanPilot Payment Deletion Balance Recalculation Tests', () => {
     expect(updatedPayments[0].id).toBe('pB');
     // Pay B now opens at 10,00,000
     expect(updatedPayments[0].outstandingBefore).toBe(1000000);
-    expect(updatedPayments[0].outstandingAfter).toBe(987083);
-    // Pay C opens at 987083
-    expect(updatedPayments[1].outstandingBefore).toBe(987083);
-    expect(finalEstimatedBalance).toBe(974075);
+    expect(updatedPayments[0].outstandingAfter).toBe(987083.33);
+    // Pay C opens at 987083.33
+    expect(updatedPayments[1].outstandingBefore).toBe(987083.33);
+    expect(finalEstimatedBalance).toBe(974075.17);
   });
 
   // 4. Delete prepayment
@@ -118,8 +117,8 @@ describe('LoanPilot Payment Deletion Balance Recalculation Tests', () => {
 
     expect(updatedPayments.length).toBe(1);
     expect(updatedPayments[0].outstandingBefore).toBe(1000000);
-    expect(updatedPayments[0].outstandingAfter).toBe(987083);
-    expect(finalEstimatedBalance).toBe(987083);
+    expect(updatedPayments[0].outstandingAfter).toBe(987083.33);
+    expect(finalEstimatedBalance).toBe(987083.33);
   });
 
   // 5. Delete custom payment
@@ -154,9 +153,9 @@ describe('LoanPilot Payment Deletion Balance Recalculation Tests', () => {
       payments: [pay1],
     });
 
-    // 7,00,000 @ 8.5% -> Int: round(700000 * 0.085/12) = 4958. Prin: 15042. Closing: 684958
+    // 7,00,000 @ 8.5% -> Int: 700000 * 0.085/12 = 4958.33. Prin: 15041.67. Closing: 684958.33
     expect(updatedPayments[0].outstandingBefore).toBe(700000);
-    expect(finalEstimatedBalance).toBe(684958);
+    expect(finalEstimatedBalance).toBe(684958.33);
     expect(loanWithBankAnchor.userConfirmedBalance).toBe(700000);
   });
 

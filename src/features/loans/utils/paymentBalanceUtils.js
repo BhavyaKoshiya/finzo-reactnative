@@ -1,5 +1,8 @@
 import { calculateEmiBreakdown } from './loanBalanceUtils';
+import { getRateForPayment } from './loanRateHistory';
+import { toLocalDateKey, toLocalDateString } from './loanDateUtils';
 import { PAYMENT_TYPES, BALANCE_SOURCES } from '../constants/loanPaymentConstants';
+import { roundCurrency } from '../../../calculations/core/rounding';
 
 /**
  * Deterministically sorts loan payments chronologically.
@@ -25,8 +28,90 @@ export const sortPaymentsChronologically = (payments = []) => {
   });
 };
 
+const hasValue = (value) => value !== null && value !== undefined && value !== '' && !isNaN(Number(value));
+
+const toTime = (value) => {
+  const time = value ? new Date(value).getTime() : NaN;
+  return isNaN(time) ? null : time;
+};
+
+const getLoanPayments = (loan, payments) => (
+  Array.isArray(payments) ? payments.filter((p) => p && p.loanId === loan.id) : []
+);
+
+const hasBankClosingBalance = (payment) => (
+  payment.balanceSource === BALANCE_SOURCES.BANK_CONFIRMED && hasValue(payment.actualClosingBalance)
+);
+
 /**
- * Identifies the starting balance anchor for a loan before replaying a set of payments.
+ * When the user last typed in the balance shown by the bank. Those updates store a full
+ * timestamp; a date without a time is just the loan's start date.
+ */
+const getManualConfirmation = (loan) => {
+  const confirmedAt = loan.lastBalanceConfirmationDate;
+  if (typeof confirmedAt !== 'string' || !confirmedAt.includes('T')) return null;
+  const time = toTime(confirmedAt);
+  return time === null ? null : { time, dateKey: toLocalDateKey(confirmedAt) };
+};
+
+/**
+ * Whether a payment still has to be taken off the ledger's starting balance. Payments made
+ * before the bank balance was confirmed are already part of that balance.
+ */
+export const isPaymentAfterConfirmation = (payment, confirmation) => {
+  if (!confirmation) return true;
+  const paidOn = toLocalDateKey(payment.paymentDate);
+  if (!paidOn) return true;
+  if (paidOn !== confirmation.dateKey) return paidOn > confirmation.dateKey;
+  const recordedAt = toTime(payment.createdAt);
+  return recordedAt === null || recordedAt > confirmation.time;
+};
+
+/**
+ * Balance the ledger starts from: the last balance the user confirmed by hand, or the balance
+ * entered with the loan.
+ * @param {Object} params
+ * @param {Object} params.loan
+ * @param {Array} [params.payments=[]]
+ * @returns {{ balance: number, date: string|null, confirmation: Object|null }}
+ */
+export const resolveLedgerStart = ({ loan, payments = [] } = {}) => {
+  if (!loan) return { balance: 0, date: null, confirmation: null };
+
+  const confirmation = getManualConfirmation(loan);
+  const confirmedBalance = hasValue(loan.userConfirmedBalance) ? Number(loan.userConfirmedBalance) : null;
+  const date = loan.lastBalanceConfirmationDate || loan.loanStartDate || null;
+
+  const loanPayments = sortPaymentsChronologically(getLoanPayments(loan, payments));
+
+  // Versions up to 1.2.2 replaced the starting balance with a payment's bank closing balance
+  const wasOverwritten = confirmedBalance !== null && !confirmation && date !== loan.loanStartDate
+    && loanPayments.some((p) => hasBankClosingBalance(p)
+      && Number(p.actualClosingBalance) === confirmedBalance
+      && toLocalDateKey(p.paymentDate) === toLocalDateKey(date));
+
+  if (confirmedBalance !== null && !wasOverwritten) {
+    return { balance: Math.max(0, confirmedBalance), date, confirmation };
+  }
+
+  const firstRecorded = [...loanPayments].sort((a, b) => (toTime(a.createdAt) || 0) - (toTime(b.createdAt) || 0))[0];
+  const openingBalances = [loanPayments[0], firstRecorded]
+    .filter((p) => p && hasValue(p.outstandingBefore))
+    .map((p) => Number(p.outstandingBefore));
+  const original = Number(loan.originalPrincipal) || 0;
+  const current = Number(loan.currentOutstandingPrincipal) || 0;
+  const fallback = wasOverwritten ? (original || current) : (current || original);
+
+  return {
+    balance: openingBalances.length > 0 ? Math.max(...openingBalances) : fallback,
+    date: wasOverwritten ? (loan.loanStartDate || null) : date,
+    confirmation,
+  };
+};
+
+/**
+ * Identifies the latest trusted balance of a loan: the last manual confirmation or the last
+ * payment with a bank closing balance, whichever is newer.
  * @param {Object} params
  * @param {Object} params.loan
  * @param {Array} params.payments - Initial/unfiltered or remaining payments
@@ -37,17 +122,10 @@ export const getPaymentBalanceAnchor = ({ loan, payments = [] } = {}) => {
     return { startingBalance: 0, anchorSource: BALANCE_SOURCES.ESTIMATED, anchorPaymentId: null, lastConfirmedDate: null };
   }
 
-  const loanId = loan.id;
-  const loanPayments = Array.isArray(payments)
-    ? payments.filter((p) => p.loanId === loanId)
-    : [];
-
-  const sorted = sortPaymentsChronologically(loanPayments);
-
-  // Check if any payment record prior to or within history contains a bank-confirmed actualClosingBalance
-  const bankConfirmedPayment = [...sorted].reverse().find(
-    (p) => p.balanceSource === BALANCE_SOURCES.BANK_CONFIRMED && p.actualClosingBalance !== null && p.actualClosingBalance !== undefined
-  );
+  const start = resolveLedgerStart({ loan, payments });
+  const bankConfirmedPayment = sortPaymentsChronologically(getLoanPayments(loan, payments))
+    .reverse()
+    .find((p) => hasBankClosingBalance(p) && isPaymentAfterConfirmation(p, start.confirmation));
 
   if (bankConfirmedPayment) {
     return {
@@ -58,15 +136,48 @@ export const getPaymentBalanceAnchor = ({ loan, payments = [] } = {}) => {
     };
   }
 
-  let startingBalance = Number(loan.userConfirmedBalance);
-  if (isNaN(startingBalance) || loan.userConfirmedBalance === undefined || loan.userConfirmedBalance === null) {
-    startingBalance = Number(loan.currentOutstandingPrincipal) || Number(loan.originalPrincipal) || 0;
+  return {
+    startingBalance: start.balance,
+    anchorSource: loan.balanceSource || BALANCE_SOURCES.BANK_CONFIRMED,
+    anchorPaymentId: null,
+    lastConfirmedDate: start.date,
+  };
+};
+
+/**
+ * Splits a payment into principal and interest. Figures the user copied from the bank win over
+ * LoanPilot's estimate; when only one of the two is given the other is the rest of the amount.
+ */
+const splitPayment = ({ payment, openingBalance, annualInterestRate }) => {
+  const amount = Number(payment.amount || payment.paymentAmount) || 0;
+  const estimate = calculateEmiBreakdown({
+    currentOutstanding: openingBalance,
+    annualInterestRate,
+    amount,
+    paymentType: payment.paymentType,
+    brokenPeriodInterest: payment.brokenPeriodInterest,
+  });
+
+  const bankPrincipal = [payment.actualPrincipal, payment.userPrincipal].find(hasValue);
+  const hasBankInterest = hasValue(payment.actualInterest);
+
+  let principal = estimate.principalPaid;
+  let interest = estimate.interestPaid;
+  if (bankPrincipal !== undefined) {
+    principal = Number(bankPrincipal);
+    interest = hasBankInterest ? Number(payment.actualInterest) : amount - principal;
+  } else if (hasBankInterest) {
+    interest = Number(payment.actualInterest);
+    principal = amount - interest;
   }
 
-  const anchorSource = loan.balanceSource || BALANCE_SOURCES.BANK_CONFIRMED;
-  const lastConfirmedDate = loan.lastBalanceConfirmationDate || loan.loanStartDate || null;
-
-  return { startingBalance, anchorSource, anchorPaymentId: null, lastConfirmedDate };
+  principal = roundCurrency(Math.min(openingBalance, Math.max(0, principal)));
+  return {
+    estimate,
+    principal,
+    interest: roundCurrency(Math.max(0, interest)),
+    closingBalance: roundCurrency(Math.max(0, openingBalance - principal)),
+  };
 };
 
 /**
@@ -74,91 +185,70 @@ export const getPaymentBalanceAnchor = ({ loan, payments = [] } = {}) => {
  * @param {Object} params
  * @param {Object} params.loan - Target loan profile
  * @param {Array} params.payments - Array of remaining payment records for this loan
+ * @param {Array} [params.rateRevisions=[]] - The loan's logged rate changes
+ * @param {Object|null} [params.ledgerStart=null] - Start resolved before payments were removed or edited
  * @returns {{ finalEstimatedBalance: number, updatedPayments: Array, effectiveBalanceSource: string }}
  */
-export const recalculateLoanBalanceFromPayments = ({ loan, payments = [] } = {}) => {
+export const recalculateLoanBalanceFromPayments = ({
+  loan,
+  payments = [],
+  rateRevisions = [],
+  ledgerStart = null,
+} = {}) => {
   if (!loan) {
     return { finalEstimatedBalance: 0, updatedPayments: [], effectiveBalanceSource: BALANCE_SOURCES.ESTIMATED };
   }
 
-  const loanId = loan.id;
-  const loanPayments = Array.isArray(payments)
-    ? payments.filter((p) => p.loanId === loanId)
-    : [];
+  const start = ledgerStart || resolveLedgerStart({ loan, payments });
+  let runningBalance = start.balance;
+  let latestSource = BALANCE_SOURCES.BANK_CONFIRMED;
 
-  if (loanPayments.length === 0) {
-    const defaultAnchor = loan.userConfirmedBalance !== undefined && loan.userConfirmedBalance !== null
-      ? Number(loan.userConfirmedBalance)
-      : (Number(loan.originalPrincipal) || 0);
-    return {
-      finalEstimatedBalance: Math.max(0, defaultAnchor),
-      updatedPayments: [],
-      effectiveBalanceSource: loan.balanceSource || BALANCE_SOURCES.BANK_CONFIRMED,
-    };
-  }
-
-  const sortedPayments = sortPaymentsChronologically(loanPayments);
-  const annualInterestRate = Number(loan.annualInterestRate) || 0;
-
-  // Determine starting balance anchor
-  const initialAnchor = getPaymentBalanceAnchor({ loan, payments: sortedPayments });
-  let currentRunningBalance = initialAnchor.startingBalance;
-  let anchorFound = !initialAnchor.anchorPaymentId;
-  let latestSource = initialAnchor.anchorSource;
-
-  const updatedPayments = sortedPayments.map((p) => {
-    // If an earlier payment was a bank-confirmed anchor, start replay after that anchor
-    if (!anchorFound) {
-      if (p.id === initialAnchor.anchorPaymentId) {
-        anchorFound = true;
-        currentRunningBalance = Number(p.actualClosingBalance || p.outstandingAfter || currentRunningBalance);
-        latestSource = BALANCE_SOURCES.BANK_CONFIRMED;
-        return { ...p };
-      }
-      return { ...p };
+  const updatedPayments = sortPaymentsChronologically(getLoanPayments(loan, payments)).map((p) => {
+    if (!isPaymentAfterConfirmation(p, start.confirmation)) {
+      const recordedAt = toTime(p.createdAt);
+      const isBackdated = recordedAt !== null && recordedAt > start.confirmation.time;
+      // History from before the confirmation keeps its figures. A payment added afterwards
+      // changed nothing, so it has no balances of its own.
+      return isBackdated
+        ? { ...p, outstandingBefore: null, openingBalance: null, outstandingAfter: null, estimatedClosingBalance: null }
+        : { ...p };
     }
 
-    const openingBalance = currentRunningBalance;
-    const breakdown = calculateEmiBreakdown({
-      currentOutstanding: openingBalance,
-      annualInterestRate,
-      amount: p.amount || p.paymentAmount,
-      paymentType: p.paymentType,
-      userPrincipal: p.userPrincipal || (p.principalAmount !== null && p.interestAmount === 0 ? p.principalAmount : ''),
-    });
+    const openingBalance = runningBalance;
+    const annualRate = getRateForPayment({ loan, rateRevisions, payment: p });
+    const split = splitPayment({ payment: p, openingBalance, annualInterestRate: annualRate });
 
-    const isActual = p.balanceSource === BALANCE_SOURCES.BANK_CONFIRMED && p.actualClosingBalance !== null && p.actualClosingBalance !== undefined;
-    const closingBalance = isActual ? Number(p.actualClosingBalance) : breakdown.newOutstanding;
+    const isActual = hasBankClosingBalance(p);
+    const closingBalance = isActual ? Math.max(0, Number(p.actualClosingBalance)) : split.closingBalance;
 
-    currentRunningBalance = closingBalance;
+    runningBalance = closingBalance;
     latestSource = isActual ? BALANCE_SOURCES.BANK_CONFIRMED : BALANCE_SOURCES.ESTIMATED;
-
-    const calculationSnapshot = {
-      annualRate: annualInterestRate,
-      interestMethod: 'monthly_reducing',
-      openingBalance,
-      estimatedInterest: breakdown.interestPaid,
-      estimatedPrincipal: breakdown.principalPaid,
-      estimatedClosingBalance: closingBalance,
-    };
 
     return {
       ...p,
       outstandingBefore: openingBalance,
       openingBalance,
-      principalAmount: breakdown.principalPaid,
-      estimatedPrincipal: breakdown.principalPaid,
-      interestAmount: breakdown.interestPaid,
-      estimatedInterest: breakdown.interestPaid,
+      principalAmount: split.principal,
+      estimatedPrincipal: split.estimate.principalPaid,
+      interestAmount: split.interest,
+      estimatedInterest: split.estimate.interestPaid,
       outstandingAfter: closingBalance,
       estimatedClosingBalance: closingBalance,
-      calculationSnapshot: p.calculationSnapshot || calculationSnapshot,
+      calculationSnapshot: {
+        ...p.calculationSnapshot,
+        annualRate,
+        interestMethod: p.calculationSnapshot?.interestMethod || 'monthly_reducing',
+        openingBalance,
+        estimatedInterest: split.estimate.interestPaid,
+        estimatedPrincipal: split.estimate.principalPaid,
+        estimatedClosingBalance: closingBalance,
+      },
       updatedAt: new Date().toISOString(),
     };
   });
 
   return {
-    finalEstimatedBalance: Math.max(0, currentRunningBalance),
+    finalEstimatedBalance: Math.max(0, runningBalance),
     updatedPayments,
     effectiveBalanceSource: latestSource,
   };
@@ -189,52 +279,99 @@ export const getCurrentLoanBalance = (loan, payments = []) => {
     currentBalance,
     balanceSource: loan.balanceSource || BALANCE_SOURCES.ESTIMATED,
     isBankConfirmed,
-    lastConfirmedDate: loan.lastBalanceConfirmationDate || anchor.lastConfirmedDate,
+    lastConfirmedDate: anchor.lastConfirmedDate,
     ledgerVersion: Number(loan.ledgerVersion) || 1,
   };
 };
 
 /**
- * Generates a live payment calculation preview for UI forms before saving.
+ * Generates a live payment calculation preview for UI forms before saving. It runs the same
+ * replay as saving, so the preview and the saved figures match.
  * @param {Object} params
  * @param {Object} params.loan
  * @param {Array} params.payments
+ * @param {Array} [params.rateRevisions]
  * @param {string} params.paymentType
  * @param {number|string} params.amount
- * @param {number|string} [params.userPrincipal]
+ * @param {string} [params.paymentDate]
+ * @param {number|string} [params.userPrincipal] - Principal shown by the bank
+ * @param {number|string} [params.actualInterest] - Interest shown by the bank
+ * @param {number|string} [params.brokenPeriodInterest]
+ * @param {Object|null} [params.existingPayment] - The saved record when editing
  * @returns {Object} Preview object
  */
 export const createPaymentPreview = ({
   loan,
   payments = [],
+  rateRevisions = [],
   paymentType = PAYMENT_TYPES.REGULAR_EMI,
   amount = 0,
+  paymentDate = toLocalDateString(),
   userPrincipal = '',
+  actualInterest = '',
+  brokenPeriodInterest = null,
+  existingPayment = null,
 }) => {
   const balanceState = getCurrentLoanBalance(loan, payments);
-  const openingBalance = balanceState.currentBalance;
-  const annualInterestRate = Number(loan?.annualInterestRate) || 0;
   const numAmount = Number(amount) || 0;
 
-  const breakdown = calculateEmiBreakdown({
-    currentOutstanding: openingBalance,
-    annualInterestRate,
+  const draft = {
+    id: existingPayment?.id || 'payment_preview',
+    loanId: loan?.id,
     amount: numAmount,
     paymentType,
-    userPrincipal,
-  });
+    paymentDate,
+    actualPrincipal: userPrincipal,
+    actualInterest,
+    brokenPeriodInterest,
+    calculationSnapshot: existingPayment?.calculationSnapshot || null,
+    createdAt: existingPayment?.createdAt || new Date().toISOString(),
+  };
 
-  const isOverpayment = openingBalance > 0 && numAmount > openingBalance;
+  const ledgerStart = resolveLedgerStart({ loan, payments });
+  const isAlreadyReflected = !isPaymentAfterConfirmation(draft, ledgerStart.confirmation);
+
+  let openingBalance;
+  let split;
+  let closingBalance;
+  let annualRate;
+
+  if (isAlreadyReflected) {
+    // The confirmed bank balance already includes this payment, so the balance does not move
+    openingBalance = balanceState.currentBalance;
+    closingBalance = balanceState.currentBalance;
+    annualRate = getRateForPayment({ loan, rateRevisions, payment: draft });
+    split = splitPayment({
+      payment: draft,
+      openingBalance: hasValue(existingPayment?.outstandingBefore) ? Number(existingPayment.outstandingBefore) : openingBalance,
+      annualInterestRate: annualRate,
+    });
+  } else {
+    const otherPayments = getLoanPayments(loan || {}, payments).filter((p) => p.id !== draft.id);
+    const replay = recalculateLoanBalanceFromPayments({
+      loan,
+      payments: [...otherPayments, draft],
+      rateRevisions,
+      ledgerStart,
+    });
+    const result = replay.updatedPayments.find((p) => p.id === draft.id);
+    openingBalance = result?.outstandingBefore ?? balanceState.currentBalance;
+    closingBalance = result?.outstandingAfter ?? balanceState.currentBalance;
+    annualRate = result?.calculationSnapshot?.annualRate ?? 0;
+    split = { principal: result?.principalAmount ?? 0, interest: result?.interestAmount ?? 0 };
+  }
 
   return {
     openingBalance,
     paymentAmount: numAmount,
-    estimatedInterest: breakdown.interestPaid,
-    estimatedPrincipal: breakdown.principalPaid,
-    estimatedClosingBalance: breakdown.newOutstanding,
+    annualRate,
+    estimatedInterest: split.interest,
+    estimatedPrincipal: split.principal,
+    estimatedClosingBalance: closingBalance,
     balanceSource: balanceState.balanceSource,
     isBankConfirmed: balanceState.isBankConfirmed,
-    isOverpayment,
+    isOverpayment: openingBalance > 0 && numAmount > openingBalance,
+    isAlreadyReflected,
   };
 };
 

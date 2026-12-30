@@ -83,8 +83,6 @@ export const applyRateRevision = ({
   const currentEmi = Number(loan.emiAmount) || 0;
   const remainingMonths = resolveRemainingTenureMonths(loan, balance);
 
-  const safeRemainingMonths = remainingMonths > 0 ? remainingMonths : 1;
-
   // Monthly interest at new rate: P * (R / 12 / 100)
   const monthlyRateDecimal = (parsedNewRate / 12) / 100;
   const monthlyInterestAtNewRate = Math.round(balance * monthlyRateDecimal);
@@ -105,14 +103,32 @@ export const applyRateRevision = ({
   let warning = null;
 
   if (resolvedStrategy === RATE_ADJUSTMENT_STRATEGIES.ADJUST_EMI) {
-    // Keep tenure constant, recalculate new EMI
-    calculatedNewEmi = calculateNewEmiForTenure(balance, parsedNewRate, safeRemainingMonths);
-    calculatedNewTenureMonths = remainingMonths;
-
     const numExactEmi = Number(exactNewEmi);
-    appliedNewEmi = (!isNaN(numExactEmi) && numExactEmi > 0)
-      ? numExactEmi
-      : calculatedNewEmi;
+    const hasExactEmi = !isNaN(numExactEmi) && numExactEmi > 0;
+
+    // The new EMI spreads the balance over the months still left. An EMI that does not cover the
+    // interest gives no such number of months, so only the bank can tell the new EMI.
+    if (remainingMonths <= 0 && !hasExactEmi) {
+      return {
+        isValid: false,
+        error: "The new EMI cannot be calculated. Enter your bank's new EMI.",
+        warning: `Your current EMI of ${formatCurrency(currentEmi)} does not cover the monthly interest, so the new EMI cannot be calculated. Enter the new EMI from your bank.`,
+        isNegativeAmortization: true,
+        calculatedNewEmi: null,
+        calculatedNewTenureMonths: null,
+        appliedNewEmi: currentEmi,
+        appliedNewTenureMonths: remainingMonths,
+        deltaEmi: 0,
+        deltaTenureMonths: 0,
+        monthlyInterestAtNewRate,
+        profileUpdates: {},
+      };
+    }
+
+    // Keep tenure constant, recalculate new EMI
+    calculatedNewEmi = remainingMonths > 0 ? calculateNewEmiForTenure(balance, parsedNewRate, remainingMonths) : null;
+    calculatedNewTenureMonths = remainingMonths;
+    appliedNewEmi = hasExactEmi ? numExactEmi : calculatedNewEmi;
     appliedNewTenureMonths = remainingMonths;
 
     return {
