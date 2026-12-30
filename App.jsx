@@ -16,6 +16,7 @@ import loanReminderService from './src/features/loans/services/loanReminderServi
 import AppStartupGate from './src/components/containers/AppStartupGate';
 import ConnectivityGate from './src/components/containers/ConnectivityGate';
 import AppUpdateGate from './src/components/containers/AppUpdateGate';
+import AppAlertHost from './src/components/modals/AppAlertHost';
 
 import SimulatedInterstitialModal from './src/components/ads/SimulatedInterstitialModal';
 import adService from './src/services/adService';
@@ -143,6 +144,7 @@ export default function App() {
           <AppStartupGate>
             <AppContent />
           </AppStartupGate>
+          <AppAlertHost />
         </PersistGate>
       </Provider>
     </GestureHandlerRootView>

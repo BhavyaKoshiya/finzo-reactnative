@@ -4,7 +4,6 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -48,6 +47,7 @@ import {
   shareCalculationPdfFile,
   ExportPdfModal,
 } from '../share';
+import AppAlert from '../../services/appAlert';
 
 export const MyLoansScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
@@ -98,7 +98,7 @@ export const MyLoansScreen = ({ route, navigation }) => {
   const handleOpenSavedItem = item => {
     const calcMetadata = getCalculatorById(item.calculatorId);
     if (!calcMetadata || !calcMetadata.route) {
-      Alert.alert(
+      AppAlert.error(
         'Calculator Unavailable',
         'This calculator is no longer available in the app catalog.',
       );
@@ -114,7 +114,7 @@ export const MyLoansScreen = ({ route, navigation }) => {
   };
 
   const handleDeleteSavedItem = item => {
-    Alert.alert(
+    AppAlert.alert(
       'Delete Calculation?',
       `"${item.title || 'Calculation'}" will be permanently removed.`,
       [
@@ -138,7 +138,7 @@ export const MyLoansScreen = ({ route, navigation }) => {
       );
       await shareCalculationText(exportModel);
     } catch (err) {
-      Alert.alert('Share Failed', err.message);
+      AppAlert.error('Share Failed', err.message);
     }
   };
 
@@ -171,12 +171,12 @@ export const MyLoansScreen = ({ route, navigation }) => {
         try {
           await shareCalculationPdfFile(pdfPath, exportModel.title);
         } catch (err) {
-          Alert.alert('Share PDF Failed', err.message);
+          AppAlert.error('Share PDF Failed', err.message);
         }
       }, 350);
     } catch (err) {
       setIsGeneratingPdf(false);
-      Alert.alert('PDF Export Failed', err.message);
+      AppAlert.error('PDF Export Failed', err.message);
     }
   };
 

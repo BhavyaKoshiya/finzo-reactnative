@@ -1,15 +1,16 @@
 import React from 'react';
-import { StyleSheet, Alert } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
 import ScreenContainer from '../../../components/containers/ScreenContainer';
 import AppHeader from '../../../components/navigation/AppHeader';
 import LoanProfileForm from '../components/LoanProfileForm';
 import { useLoanProfileForm } from '../hooks/useLoanProfileForm';
 import { navigateToMyLoans } from '../../../navigation/navigationHelpers';
+import AppAlert from '../../../services/appAlert';
 
 export const AddLoanScreen = ({ navigation }) => {
   const form = useLoanProfileForm(null, () => {
-    Alert.alert('Loan Created', 'Your loan profile has been saved successfully!');
+    AppAlert.success('Loan Created', 'Your loan profile has been saved successfully!');
     navigateToMyLoans(navigation, { initialSegment: 'loans' });
   });
 

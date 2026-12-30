@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Search, ChevronRight, Plus, Landmark } from 'lucide-react-native';
@@ -41,6 +41,7 @@ import {
   shareCalculationPdfFile,
   ExportPdfModal,
 } from '../share';
+import AppAlert from '../../services/appAlert';
 
 const getTimeBasedGreeting = () => {
   const hour = new Date().getHours();
@@ -97,7 +98,7 @@ export const HomeScreen = ({ navigation }) => {
   };
 
   const handleDeleteSavedItem = (item) => {
-    Alert.alert(
+    AppAlert.alert(
       'Delete Calculation?',
       `"${item.title || 'Calculation'}" will be permanently removed.`,
       [
@@ -114,7 +115,7 @@ export const HomeScreen = ({ navigation }) => {
   const handleOpenSavedItem = (item) => {
     const calcMetadata = getCalculatorById(item.calculatorId);
     if (!calcMetadata || !calcMetadata.route) {
-      Alert.alert(
+      AppAlert.error(
         'Calculator Unavailable',
         'This calculator is no longer available in the app catalog.',
       );
@@ -135,7 +136,7 @@ export const HomeScreen = ({ navigation }) => {
       );
       await shareCalculationText(exportModel);
     } catch (err) {
-      Alert.alert('Share Failed', err.message);
+      AppAlert.error('Share Failed', err.message);
     }
   };
 
@@ -168,12 +169,12 @@ export const HomeScreen = ({ navigation }) => {
         try {
           await shareCalculationPdfFile(pdfPath, exportModel.title);
         } catch (err) {
-          Alert.alert('Share PDF Failed', err.message);
+          AppAlert.error('Share PDF Failed', err.message);
         }
       }, 350);
     } catch (err) {
       setIsGeneratingPdf(false);
-      Alert.alert('PDF Export Failed', err.message);
+      AppAlert.error('PDF Export Failed', err.message);
     }
   };
 

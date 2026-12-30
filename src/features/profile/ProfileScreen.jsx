@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, StyleSheet, TouchableOpacity, Share, Alert, Switch, Platform } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Share, Switch, Platform } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -67,6 +67,7 @@ import adService from '../../services/adService';
 import { AD_PLACEMENTS } from '../../services/ads/adPlacementConstants';
 import appStoreService from '../../services/appStoreService';
 import DeviceInfo from 'react-native-device-info';
+import AppAlert from '../../services/appAlert';
 
 export const ProfileScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -142,7 +143,7 @@ export const ProfileScreen = ({ navigation }) => {
         title: 'LoanPilot Finance Calculator',
       });
     } catch (err) {
-      Alert.alert('Share Failed', err.message);
+      AppAlert.error('Share Failed', err.message);
     }
   };
 
@@ -150,10 +151,10 @@ export const ProfileScreen = ({ navigation }) => {
     try {
       const result = await appStoreService.rateApp();
       if (!result.success) {
-        Alert.alert('Unable to Open Store', result.error || 'Please try again later.');
+        AppAlert.error('Unable to Open Store', result.error || 'Please try again later.');
       }
     } catch (err) {
-      Alert.alert('Error', err.message);
+      AppAlert.error('Error', err.message);
     }
   };
 
@@ -441,12 +442,12 @@ export const ProfileScreen = ({ navigation }) => {
             onPress={async () => {
               const res = await loanReminderService.sendTestNotification(5);
               if (res.success) {
-                Alert.alert(
+                AppAlert.success(
                   'Test Notification Scheduled! 🔔',
                   'A local notification will fire in 5 seconds.\n\nLock your phone or exit the app now to see it in your notification tray!'
                 );
               } else {
-                Alert.alert('Test Notification Failed', res.error || 'Could not schedule local notification.');
+                AppAlert.error('Test Notification Failed', res.error || 'Could not schedule local notification.');
               }
             }}
             accessibilityLabel="Test local notification delivery"

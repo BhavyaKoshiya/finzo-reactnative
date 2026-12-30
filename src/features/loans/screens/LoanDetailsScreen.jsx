@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Alert, TouchableOpacity, ScrollView } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSelector, useDispatch } from 'react-redux';
 import {
@@ -71,6 +71,7 @@ import { PAYMENT_TYPES } from '../constants/loanPaymentConstants';
 import { ROUTES } from '../../../navigation/routes';
 import AdPlacement from '../../../components/ads/AdPlacement';
 import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
+import AppAlert from '../../../services/appAlert';
 
 export const LoanDetailsScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
@@ -120,7 +121,7 @@ export const LoanDetailsScreen = ({ route, navigation }) => {
   const isBankConfirmed = balanceState.isBankConfirmed;
 
   const handleDeletePress = () => {
-    Alert.alert(
+    AppAlert.alert(
       `Delete "${profile.name}"?`,
       'This will permanently remove the loan profile, all recorded payment history, notes, and private details. Scheduled payment reminders will also be cancelled. This action cannot be undone.',
       [
@@ -139,7 +140,7 @@ export const LoanDetailsScreen = ({ route, navigation }) => {
               .deleteSecureValue(`loanpilot.loan.${profile.id}.sensitive.credential`)
               .catch(() => {});
             dispatch(deleteLoanProfile(profile.id));
-            Alert.alert('Loan Deleted', `"${profile.name}" has been removed.`);
+            AppAlert.success('Loan Deleted', `"${profile.name}" has been removed.`);
             navigation.goBack();
           },
         },
@@ -160,7 +161,7 @@ export const LoanDetailsScreen = ({ route, navigation }) => {
       globalEnabled: globalRemindersEnabled,
     });
 
-    Alert.alert(
+    AppAlert.success(
       isArchived ? 'Loan Unarchived' : 'Loan Archived',
       isArchived
         ? `"${profile.name}" is now active.`
@@ -191,7 +192,7 @@ export const LoanDetailsScreen = ({ route, navigation }) => {
             colors={isDark ? ['#0F172A', '#1E3A8A'] : ['#1D4ED8', '#2563EB']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFillObject}
+            style={StyleSheet.absoluteFill}
           />
           <View style={styles.heroContent}>
             <View style={styles.heroTopRow}>
@@ -578,7 +579,7 @@ export const LoanDetailsScreen = ({ route, navigation }) => {
             const reportAdapter = getLoanReportAdapter(rawProfile, payments, reportType);
             await generateAndShareReport(reportAdapter);
           } catch (err) {
-            Alert.alert('Report Export Failed', err.message || 'Could not generate PDF report.');
+            AppAlert.error('Report Export Failed', err.message || 'Could not generate PDF report.');
           }
         }}
       />

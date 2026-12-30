@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Alert, ScrollView } from 'react-native';
+import { View, StyleSheet, ScrollView } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   ArrowLeft,
@@ -38,6 +38,7 @@ import { formatLoanDate } from '../utils/loanDateUtils';
 import { generateAndShareReport } from '../../reports';
 import AdPlacement from '../../../components/ads/AdPlacement';
 import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
+import AppAlert from '../../../services/appAlert';
 
 export const LoanGoalDetailsScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
@@ -74,15 +75,15 @@ export const LoanGoalDetailsScreen = ({ route, navigation }) => {
   const handleTogglePause = () => {
     if (isPaused) {
       dispatch(resumeLoanGoal(goal.id));
-      Alert.alert('Goal Resumed', 'Your goal progress tracking has been reactivated.');
+      AppAlert.success('Goal Resumed', 'Your goal progress tracking has been reactivated.');
     } else {
       dispatch(pauseLoanGoal(goal.id));
-      Alert.alert('Goal Paused', 'Your goal is now paused. Projections and alerts are suspended.');
+      AppAlert.alert('Goal Paused', 'Your goal is now paused. Projections and alerts are suspended.');
     }
   };
 
   const handleDelete = () => {
-    Alert.alert(
+    AppAlert.alert(
       'Delete Goal',
       'Are you sure you want to delete this personal goal? Your actual loan balance and payment records will NOT be affected.',
       [
@@ -138,7 +139,7 @@ export const LoanGoalDetailsScreen = ({ route, navigation }) => {
 
       await generateAndShareReport(reportModel);
     } catch (err) {
-      Alert.alert('PDF Export Failed', err.message);
+      AppAlert.error('PDF Export Failed', err.message);
     } finally {
       setIsExporting(false);
     }

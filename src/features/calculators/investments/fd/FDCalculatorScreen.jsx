@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { View, StyleSheet, Alert } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useDispatch } from 'react-redux';
 import { ArrowLeft } from 'lucide-react-native';
 import ScreenContainer from '../../../../components/containers/ScreenContainer';
@@ -24,6 +24,7 @@ import { addSavedCalculation, updateSavedCalculation } from '../../../../store/s
 import useInterstitialAd from '../../../../hooks/useInterstitialAd';
 import AdPlacement from '../../../../components/ads/AdPlacement';
 import { AD_PLACEMENTS } from '../../../../services/ads/adPlacementConstants';
+import AppAlert from '../../../../services/appAlert';
 
 export const FDCalculatorScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
@@ -83,7 +84,7 @@ export const FDCalculatorScreen = ({ route, navigation }) => {
           result,
         }),
       );
-      Alert.alert('Saved', 'Calculation updated successfully!');
+      AppAlert.success('Saved', 'Calculation updated successfully!');
     } else {
       const snapshot = createCalculationSnapshot({
         calculatorId: 'fd',
@@ -92,7 +93,7 @@ export const FDCalculatorScreen = ({ route, navigation }) => {
         result,
       });
       dispatch(addSavedCalculation(snapshot));
-      Alert.alert('Saved', 'Calculation saved successfully!');
+      AppAlert.success('Saved', 'Calculation saved successfully!');
     }
   };
 

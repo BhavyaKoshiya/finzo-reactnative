@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Alert, ScrollView, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   ArrowLeft,
@@ -41,6 +41,7 @@ import securePrivateStorageService from '../../../services/securePrivateStorageS
 import { ROUTES } from '../../../navigation/routes';
 import AdPlacement from '../../../components/ads/AdPlacement';
 import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
+import AppAlert from '../../../services/appAlert';
 
 export const LoanPrivateDetailsScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
@@ -148,14 +149,14 @@ export const LoanPrivateDetailsScreen = ({ route, navigation }) => {
       dispatch(setLoanPrivateDetails(updated));
       setIsEditing(false);
       setSensitiveSecret('');
-      Alert.alert('Saved', 'Private loan details updated successfully.');
+      AppAlert.success('Saved', 'Private loan details updated successfully.');
     } catch (err) {
-      Alert.alert('Security Error', err.message || "Sensitive information couldn't be securely stored on this device.");
+      AppAlert.error('Security Error', err.message || "Sensitive information couldn't be securely stored on this device.");
     }
   };
 
   const handleClearAllPrivateData = () => {
-    Alert.alert(
+    AppAlert.alert(
       'Clear Private Details',
       'This will permanently remove private notes, lender details and sensitive information stored for this loan. Your financial balance, payments and loan profile will NOT be deleted.',
       [
@@ -168,7 +169,7 @@ export const LoanPrivateDetailsScreen = ({ route, navigation }) => {
             dispatch(deleteNotesForLoan(loan.id));
             await securePrivateStorageService.deleteSecureValue(secretStorageKey);
             setLoadedSecret('');
-            Alert.alert('Cleared', 'Private loan details and notes removed for this loan.');
+            AppAlert.success('Cleared', 'Private loan details and notes removed for this loan.');
           },
         },
       ]

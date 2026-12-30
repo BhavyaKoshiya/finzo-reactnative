@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { StyleSheet, Alert } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { ArrowLeft } from 'lucide-react-native';
 import ScreenContainer from '../../../components/containers/ScreenContainer';
@@ -20,6 +20,7 @@ import {
   buildLoanChangeSummary,
 } from '../utils/loanProfileChangeUtils';
 import { updateLoanProfileService } from '../services/loanProfileUpdateService';
+import AppAlert from '../../../services/appAlert';
 
 export const EditLoanScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
@@ -39,7 +40,7 @@ export const EditLoanScreen = ({ route, navigation }) => {
 
   const handleBackPress = useCallback(() => {
     if (form.isDirty) {
-      Alert.alert(
+      AppAlert.alert(
         'Discard Changes?',
         'You have unsaved changes. Are you sure you want to discard them?',
         [
@@ -68,14 +69,14 @@ export const EditLoanScreen = ({ route, navigation }) => {
       });
 
       if (!result.success) {
-        Alert.alert('Unable to Save', 'Please check the input fields and try again.');
+        AppAlert.error('Unable to Save', 'Please check the input fields and try again.');
         return;
       }
 
       setReviewModalVisible(false);
       navigation.goBack();
     } catch (err) {
-      Alert.alert('Update Failed', err.message || 'Couldn\'t save changes. Please try again.');
+      AppAlert.error('Update Failed', err.message || 'Couldn\'t save changes. Please try again.');
     }
   }, [existingProfile, payments, globalRemindersEnabled, allLoans, dispatch, navigation]);
 

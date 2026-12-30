@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, Modal, TextInput } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Modal, TextInput } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   ArrowLeft,
@@ -37,6 +37,7 @@ import { formatLoanDate } from '../utils/loanDateUtils';
 import AdPlacement from '../../../components/ads/AdPlacement';
 import { hasInlineAdAfter } from '../../../components/ads/inlineAdSlots';
 import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
+import AppAlert from '../../../services/appAlert';
 
 const CATEGORY_OPTIONS = Object.values(NOTE_CATEGORIES).map((cat) => ({
   label: cat,
@@ -80,7 +81,7 @@ export const LoanNotesScreen = ({ route, navigation }) => {
 
   const handleOpenAddModal = () => {
     if (notes.length >= MAX_NOTES_PER_LOAN) {
-      Alert.alert('Maximum Notes Reached', "You've reached the maximum number of notes for this loan.");
+      AppAlert.alert('Maximum Notes Reached', "You've reached the maximum number of notes for this loan.");
       return;
     }
     setEditingNoteId(null);
@@ -100,7 +101,7 @@ export const LoanNotesScreen = ({ route, navigation }) => {
 
   const handleSaveNote = () => {
     if (!title.trim() && !body.trim()) {
-      Alert.alert('Empty Note', 'Please provide a title or body content for the note.');
+      AppAlert.alert('Empty Note', 'Please provide a title or body content for the note.');
       return;
     }
 
@@ -120,7 +121,7 @@ export const LoanNotesScreen = ({ route, navigation }) => {
   };
 
   const handleDeleteNote = (noteId) => {
-    Alert.alert('Delete Note', 'Are you sure you want to delete this note?', [
+    AppAlert.alert('Delete Note', 'Are you sure you want to delete this note?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',

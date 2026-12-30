@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { View, StyleSheet, Alert } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useDispatch } from 'react-redux';
 import { ArrowLeft } from 'lucide-react-native';
 import ScreenContainer from '../../../components/containers/ScreenContainer';
@@ -32,6 +32,7 @@ import {
 import useInterstitialAd from '../../../hooks/useInterstitialAd';
 import AdPlacement from '../../../components/ads/AdPlacement';
 import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
+import AppAlert from '../../../services/appAlert';
 
 export const LoanCalculatorScreen = ({ config, route, navigation }) => {
   const dispatch = useDispatch();
@@ -96,7 +97,7 @@ export const LoanCalculatorScreen = ({ config, route, navigation }) => {
           result,
         }),
       );
-      Alert.alert('Saved', 'Calculation updated successfully!');
+      AppAlert.success('Saved', 'Calculation updated successfully!');
     } else {
       const snapshot = createCalculationSnapshot({
         calculatorId: config.id,
@@ -105,7 +106,7 @@ export const LoanCalculatorScreen = ({ config, route, navigation }) => {
         result,
       });
       dispatch(addSavedCalculation(snapshot));
-      Alert.alert('Saved', 'Calculation saved successfully!');
+      AppAlert.success('Saved', 'Calculation saved successfully!');
     }
   };
 
@@ -120,7 +121,7 @@ export const LoanCalculatorScreen = ({ config, route, navigation }) => {
     try {
       await shareCalculationText(exportModel);
     } catch (err) {
-      Alert.alert('Share Failed', err.message);
+      AppAlert.error('Share Failed', err.message);
     }
   };
 
@@ -142,12 +143,12 @@ export const LoanCalculatorScreen = ({ config, route, navigation }) => {
         try {
           await shareCalculationPdfFile(pdfPath, exportModel.title);
         } catch (err) {
-          Alert.alert('Share PDF Failed', err.message);
+          AppAlert.error('Share PDF Failed', err.message);
         }
       }, 350);
     } catch (err) {
       setIsGeneratingPdf(false);
-      Alert.alert('PDF Export Failed', err.message);
+      AppAlert.error('PDF Export Failed', err.message);
     }
   };
 

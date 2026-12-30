@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Modal, TouchableOpacity, Alert } from 'react-native';
+import { View, StyleSheet, Modal, TouchableOpacity } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { X, Target, Sparkles, CheckCircle2 } from 'lucide-react-native';
 import AppText from '../../../components/common/AppText';
@@ -12,6 +12,7 @@ import { useAppTheme } from '../../../hooks/useAppTheme';
 import { createLoanGoal, MAX_ACTIVE_GOALS_PER_LOAN } from '../types/loanGoalTypes';
 import { createGoalBaselineSnapshot } from '../utils/loanGoalUtils';
 import { addLoanGoal, selectActiveLoanGoalsByLoanId } from '../../../store/slices/loanGoalsSlice';
+import AppAlert from '../../../services/appAlert';
 
 export const SaveGoalModal = ({
   visible,
@@ -44,7 +45,7 @@ export const SaveGoalModal = ({
 
   const handleSave = () => {
     if (isLimitReached) {
-      Alert.alert(
+      AppAlert.alert(
         'Goal Limit Reached',
         `You already have ${MAX_ACTIVE_GOALS_PER_LOAN} active goals for this loan. Please complete or delete an existing goal before saving a new one.`
       );
@@ -62,7 +63,7 @@ export const SaveGoalModal = ({
     });
 
     dispatch(addLoanGoal(newGoal));
-    Alert.alert('Goal Saved!', 'Your payoff scenario has been saved as a personal goal.');
+    AppAlert.success('Goal Saved!', 'Your payoff scenario has been saved as a personal goal.');
     onClose();
     if (onGoalSaved) onGoalSaved(newGoal);
   };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, ToastAndroid, Platform, Alert } from 'react-native';
+import { StyleSheet, ToastAndroid, Platform } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { PlayCircle, Clock, Lock, CheckCircle2 } from 'lucide-react-native';
 import PrimaryButton from '../buttons/PrimaryButton';
@@ -17,6 +17,7 @@ import {
   selectRewardsState,
 } from '../../store/slices/rewardsSlice';
 import { AD_PLACEMENTS } from '../../services/ads/adPlacementConstants';
+import AppAlert from '../../services/appAlert';
 
 export const RewardedAdButton = ({
   placementId = AD_PLACEMENTS.PROFILE_REWARDED,
@@ -121,7 +122,7 @@ export const RewardedAdButton = ({
     if (Platform.OS === 'android') {
       ToastAndroid.show(msg, ToastAndroid.SHORT);
     } else {
-      Alert.alert('', msg);
+      AppAlert.alert('', msg);
     }
   };
 

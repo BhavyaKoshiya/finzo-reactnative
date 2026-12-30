@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Modal, TouchableOpacity, Switch, Alert, ScrollView } from 'react-native';
+import { View, StyleSheet, Modal, TouchableOpacity, Switch, ScrollView } from 'react-native';
 import { useDispatch } from 'react-redux';
 import { Settings, X, RefreshCw, Play, XCircle, AlertTriangle, ShieldAlert } from 'lucide-react-native';
 import AppText from '../common/AppText';
@@ -11,6 +11,7 @@ import { adFrequencyService } from '../../services/ads/adFrequencyService';
 import { adMetricsService } from '../../services/ads/adMetricsService';
 import { resetDailyRewardedAdsLimit, clearAdFreeStatus } from '../../store/slices/rewardsSlice';
 import { useAppTheme } from '../../hooks/useAppTheme';
+import AppAlert from '../../services/appAlert';
 
 export const DevAdControlsModal = ({ visible, onClose }) => {
   const dispatch = useDispatch();
@@ -28,17 +29,17 @@ export const DevAdControlsModal = ({ visible, onClose }) => {
 
   const handleResetLimit = () => {
     dispatch(resetDailyRewardedAdsLimit());
-    Alert.alert('Dev Control', 'Daily rewarded ad count and milestone claim state reset.');
+    AppAlert.alert('Dev Control', 'Daily rewarded ad count and milestone claim state reset.');
   };
 
   const handleResetFrequency = () => {
     adFrequencyService.resetSession();
-    Alert.alert('Dev Control', 'Interstitial session count and cooldown reset.');
+    AppAlert.alert('Dev Control', 'Interstitial session count and cooldown reset.');
   };
 
   const handleResetAdFree = () => {
     dispatch(clearAdFreeStatus());
-    Alert.alert('Dev Control', 'Active ad-free entitlement cleared.');
+    AppAlert.alert('Dev Control', 'Active ad-free entitlement cleared.');
   };
 
   const logs = adMetricsService.getDecisionLogs();
@@ -144,7 +145,7 @@ export const DevAdControlsModal = ({ visible, onClose }) => {
                     adFrequencyService.resetSession();
                     const res = await adService.showInterstitial('dev_test_interstitial', { screen: 'calculators' });
                     if (res?.reason && res.reason !== 'ONLINE') {
-                      Alert.alert('Interstitial Debug', `Decision: ${res.reason}`);
+                      AppAlert.alert('Interstitial Debug', `Decision: ${res.reason}`);
                     }
                   }, 200);
                 }}
@@ -157,7 +158,7 @@ export const DevAdControlsModal = ({ visible, onClose }) => {
                 onPress={async () => {
                   const res = await adService.showRewarded('dev_test', { forcedMode: null });
                   if (res?.status === 'COMPLETED') {
-                    Alert.alert('Test Success', `Simulated ad completed! TxID: ${res.transactionId}`);
+                    AppAlert.success('Test Success', `Simulated ad completed! TxID: ${res.transactionId}`);
                   }
                 }}
                 style={styles.btnMargin}
@@ -168,7 +169,7 @@ export const DevAdControlsModal = ({ visible, onClose }) => {
                 icon={AlertTriangle}
                 onPress={async () => {
                   const res = await adService.showRewarded('dev_test', { forcedMode: 'fail' });
-                  Alert.alert('Test Failure', `Status: ${res?.status}, Reason: ${res?.reason}`);
+                  AppAlert.error('Test Failure', `Status: ${res?.status}, Reason: ${res?.reason}`);
                 }}
                 style={styles.btnMargin}
               />
