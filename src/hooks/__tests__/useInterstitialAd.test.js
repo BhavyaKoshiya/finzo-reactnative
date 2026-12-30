@@ -3,6 +3,7 @@ import { BackHandler } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { useInterstitialAd } from '../useInterstitialAd';
 import adService from '../../services/adService';
+import { consumeCountedNavigation } from '../../services/ads/navigationAdGuard';
 import { AD_PLACEMENTS } from '../../services/ads/adPlacementConstants';
 
 const mockGoBack = jest.fn();
@@ -32,6 +33,7 @@ jest.mock('../../services/adService', () => ({
   __esModule: true,
   default: {
     showInterstitial: jest.fn(() => Promise.resolve({ status: 'COMPLETED' })),
+    isBackPressAdEnabled: jest.fn(() => true),
   },
 }));
 
@@ -40,6 +42,7 @@ describe('useInterstitialAd Hook Tests', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    consumeCountedNavigation(); // forget the previous test's back press
     backHandlerListeners = [];
     jest.spyOn(BackHandler, 'addEventListener').mockImplementation((event, handler) => {
       if (event === 'hardwareBackPress') {
@@ -105,9 +108,23 @@ describe('useInterstitialAd Hook Tests', () => {
     expect(consumed).toBe(true);
     expect(adService.showInterstitial).toHaveBeenCalledWith(
       AD_PLACEMENTS.CALCULATOR_INTERSTITIAL,
-      { screen: 'calculators' }
+      { screen: 'calculators', isBackPress: true }
     );
     expect(mockGoBack).toHaveBeenCalled();
+  });
+
+  test('2b. With back-press ads off, back leaves at once and counts as a normal screen change', async () => {
+    adService.isBackPressAdEnabled.mockReturnValueOnce(false);
+    await act(async () => {
+      ReactTestRenderer.create(<TestComponent />);
+    });
+    await act(async () => {
+      backHandlerListeners[0]();
+    });
+
+    expect(adService.showInterstitial).not.toHaveBeenCalled();
+    expect(mockGoBack).toHaveBeenCalled();
+    expect(consumeCountedNavigation()).toBe(false);
   });
 
   test('3. Fail-safe: Always completes navigation even if showInterstitial throws', async () => {

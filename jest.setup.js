@@ -164,15 +164,18 @@ jest.mock('react-native-marketing-plugin', () => {
 
   const mockNativeAdManager = {
     preloadAll: jest.fn(),
+    preloadAds: jest.fn(),
+    loadAd: jest.fn(() => Promise.reject(new Error('no-fill'))),
+    returnUnusedAd: jest.fn(),
     getNextAd: jest.fn(),
     dispose: jest.fn(),
   };
 
   const mockInterstitialAdManager = {
-    _admobInterstitial: null,
-    _adManagerInterstitial: null,
-    preloadAds: jest.fn().mockResolvedValue(undefined),
-    showInterstitial: jest.fn().mockResolvedValue(undefined),
+    isReady: true,
+    preloadAds: jest.fn(() => Promise.resolve()),
+    showNow: jest.fn(() => Promise.resolve(true)),
+    showInterstitial: jest.fn(() => Promise.resolve(true)),
     dispose: jest.fn(),
   };
 
@@ -198,6 +201,7 @@ jest.mock('react-native-marketing-plugin', () => {
       nativeSmall: 'nativeSmall',
       nativeCustomeSize: 'nativeCustomeSize',
     },
+    resolveAdBadge: () => ({ text: 'Ad' }),
     BannerAdView: (props) => React.createElement(View, { testID: 'mock-banner-ad-view', ...props }),
     NativeAdComponent: (props) => React.createElement(View, { testID: 'mock-native-ad-component', ...props }),
   };

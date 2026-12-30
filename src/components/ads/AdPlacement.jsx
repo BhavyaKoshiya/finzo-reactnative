@@ -10,13 +10,12 @@ import SimulatedBannerAd from './SimulatedBannerAd';
 import SimulatedNativeAd from './SimulatedNativeAd';
 
 /**
- * How long to wait for a native ad to load before collapsing the container.
- * The plugin's NativeAdComponent renders an ActivityIndicator with fixed
- * minHeight while loading. If the SDK is slow or silently fails (never fires
- * onAdFailed), the loader and reserved space persists forever. This timeout
- * treats a still-loading ad as failed and collapses the placement.
+ * How long to wait for a native ad before giving up on the slot, in case the SDK never
+ * answers. Price floors and networks are tried one after another, so each ad unit gets this
+ * long, up to a limit: an ad should not appear long after the user started reading.
  */
-const NATIVE_AD_LOAD_TIMEOUT_MS = 10000;
+const NATIVE_AD_UNIT_TIMEOUT_MS = 10000;
+const NATIVE_AD_MAX_TIMEOUT_MS = 30000;
 
 /**
  * Universal AdPlacement UI Wrapper Component.
@@ -60,16 +59,17 @@ export const AdPlacement = ({
       return;
     }
 
+    const timeoutMs = adService.getNativeAdTimeoutMs(NATIVE_AD_UNIT_TIMEOUT_MS, NATIVE_AD_MAX_TIMEOUT_MS);
     nativeTimeoutRef.current = setTimeout(() => {
       // Only collapse if the ad still hasn't loaded or failed by now
       setAdFailed(true);
-      console.log(`[FAD] ⏱ Native AD TIMEOUT (${NATIVE_AD_LOAD_TIMEOUT_MS}ms) | placementId=${placementId}`);
+      console.log(`[FAD] ⏱ Native AD TIMEOUT (${timeoutMs}ms) | placementId=${placementId}`);
       firebaseAnalyticsService.logNativeAdFailed({
         placementId,
         screen,
         reason: 'Native ad load timeout',
       });
-    }, NATIVE_AD_LOAD_TIMEOUT_MS);
+    }, timeoutMs);
 
     return () => {
       if (nativeTimeoutRef.current) {

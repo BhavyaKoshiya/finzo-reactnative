@@ -2,7 +2,6 @@ import React from 'react';
 import { BaseAdProvider } from './baseAdProvider';
 import { AD_PROVIDER_TYPES, AD_STATES } from './adProviderTypes';
 import { normalizeAdTime } from './interstitialFrequencyService';
-import { AdEventType, NativeMediaAspectRatio } from 'react-native-google-mobile-ads';
 import {
   marketingPlugin,
   NativeAdComponent,
@@ -11,12 +10,18 @@ import {
   interstitialAdManager,
   rewardedAdManager,
   MyAds,
-  ConfigFetcher,
 } from 'react-native-marketing-plugin';
 import InlineNativeAd from '../../components/ads/InlineNativeAd';
 import NativeBannerAd from '../../components/ads/NativeBannerAd';
 import logger from '../logger';
 import firebaseAnalyticsService from '../firebaseAnalyticsService';
+
+/** Longest to wait for an interstitial to close, so a lost event can't block navigation. */
+const AD_DISMISS_TIMEOUT_MS = 120000;
+
+/** Ad units of a hosted AdMob field: one ID, or price floors separated by commas. */
+const countAdmobUnits = (value) =>
+  (value ?? '').split(',').filter((id) => id.trim().length > 0).length;
 
 /**
  * Marketing Plugin Ad Provider Adapter.
@@ -31,7 +36,9 @@ import firebaseAnalyticsService from '../firebaseAnalyticsService';
  * 3. LoanPilot adDecisionEngine remains authoritative for frequency, cooldowns, and screening.
  * 4. Preloaded ads NEVER automatically display; they remain cached for user-triggered / authorized requests.
  * 5. The startup app open ad only shows while the launch screen is up (see AppStartupGate).
- * 6. Interstitials load shortly before they are due (adService.prepareInterstitial), not at startup.
+ * 6. Interstitials load shortly before they are due (adService.prepareInterstitial), not at
+ *    startup, unless the hosted `isinterstitialdefer` is false.
+ * 7. Price floors, network order and fallback run in the plugin for every format.
  */
 export class MarketingAdProvider extends BaseAdProvider {
   constructor(config = {}) {
@@ -54,7 +61,9 @@ export class MarketingAdProvider extends BaseAdProvider {
     return Boolean(marketingPlugin.adModel);
   }
 
+  /** An interstitial on every n-th action; `iseveryads` means on every action. */
   getAdTime() {
+    if (marketingPlugin.adModel?.iseveryads) return 1;
     return normalizeAdTime(marketingPlugin.adModel?.adTime);
   }
 
@@ -67,31 +76,18 @@ export class MarketingAdProvider extends BaseAdProvider {
         if (__DEV__) {
           logger.info('MarketingAdProvider: Startup initialization started');
         }
-        const isAdEnabled = await marketingPlugin.initialize({
-          baseUrl: this.config.baseUrl,
-          bundleId: this.config.bundleId,
-          enableAppOpenOnResume: false,
-          requestConsent: true,
-          deferInterstitialPreload: true,
-          onAdRevenue: (event) => {
-            firebaseAnalyticsService.logAdImpression(event);
-          },
-        });
+        const isAdEnabled = await this._startPlugin();
 
         // No ad may be requested until consent allows it; initialize() is retried later.
         if (!this._canRequestAds()) {
           throw new Error('Ad consent not obtained');
         }
 
-        // The plugin fetches its config only once; if that fetch failed it would stay
-        // without ads for the whole session, so fetch it again ourselves.
+        // The config failed to download (e.g. a brief network drop): try once more now, and
+        // again at the next initialize()
         if (!marketingPlugin.adModel) {
-          const loaded = await this._loadMissingAdModel();
-          if (!loaded) {
-            throw new Error('Ad configuration unavailable');
-          }
-          this.isInitialized = true;
-          await this.preloadAds();
+          await this._startPlugin();
+          if (!marketingPlugin.adModel) throw new Error('Ad configuration unavailable');
         }
 
         this.isInitialized = true;
@@ -112,6 +108,22 @@ export class MarketingAdProvider extends BaseAdProvider {
     return this.initPromise;
   }
 
+  /** Fetches the ad config, sets up every format from it, and starts the ads due at launch. */
+  _startPlugin() {
+    return marketingPlugin.initialize({
+      baseUrl: this.config.baseUrl,
+      bundleId: this.config.bundleId,
+      enableAppOpenOnResume: false,
+      requestConsent: true,
+      deferInterstitialPreload: true,
+      // adService.preloadNativeAds() starts them, once it knows the user may see ads
+      deferNativePreload: true,
+      onAdRevenue: (event) => {
+        firebaseAnalyticsService.logAdImpression(event);
+      },
+    });
+  }
+
   /**
    * Plugin versions without consent support do not expose `canRequestAds`.
    * @returns {boolean}
@@ -127,22 +139,6 @@ export class MarketingAdProvider extends BaseAdProvider {
   async showPrivacyOptionsForm() {
     if (typeof marketingPlugin.showPrivacyOptionsForm !== 'function') return false;
     return marketingPlugin.showPrivacyOptionsForm();
-  }
-
-  /**
-   * Re-fetches the remote ad configuration and hands it to the plugin's ad managers.
-   * @returns {Promise<boolean>} Whether a configuration was loaded
-   */
-  async _loadMissingAdModel() {
-    const adModel = await ConfigFetcher.fetchData(this.config.baseUrl, this.config.bundleId);
-    if (!adModel) return false;
-
-    marketingPlugin.adModel = adModel;
-    bannerAdManager.adModel = adModel;
-    nativeAdManager.adModel = adModel;
-    interstitialAdManager.adModel = adModel;
-    rewardedAdManager.adModel = adModel;
-    return true;
   }
 
   /**
@@ -211,6 +207,20 @@ export class MarketingAdProvider extends BaseAdProvider {
     return Math.floor(steps);
   }
 
+  /** Loads native ads ahead of time, as many as the hosted `nativePreloadCount` says. */
+  preloadNativeAds() {
+    if (!this.isInitialized || !this.isNativeAvailable()) return;
+    nativeAdManager.preloadAds?.();
+  }
+
+  /** Every price floor and network is tried in turn, so more ad units need more time. */
+  getNativeAdUnitCount() {
+    const model = marketingPlugin.adModel;
+    const admobUnits = model?.isadmobad ? countAdmobUnits(model.admobnativeAd) : 0;
+    const adManagerUnits = model?.isadManger && model.nativeAd ? 1 : 0;
+    return Math.max(1, admobUnits + adManagerUnits);
+  }
+
   endStartupAd() {
     if (typeof marketingPlugin.endAppOpenStartupWindow === 'function') {
       marketingPlugin.endAppOpenStartupWindow();
@@ -233,64 +243,32 @@ export class MarketingAdProvider extends BaseAdProvider {
   renderBanner({ placementId, onAdLoaded, onAdFailed } = {}) {
     if (!this.isBannerAvailable(placementId)) return null;
 
-    const source = this._getNativeAdSource();
-    if (!source) return null;
-
+    const model = marketingPlugin.adModel;
     return (
       <NativeBannerAd
         key={placementId}
-        adUnitId={source.adUnitId}
-        requestOptions={this._getAdRequestOptions()}
+        priorityList={model.bannerAdPriority ?? model.nativeAdPriority}
+        {...this._getCustomButtonColors()}
         onAdLoaded={onAdLoaded}
         onAdFailed={onAdFailed}
-        onPaid={(paid) => this._logNativeAdRevenue(source, paid)}
       />
     );
   }
 
-  /**
-   * First enabled Google network with a native ad unit, in the remote config's priority order.
-   * @returns {{ network: string, adUnitId: string } | null}
-   */
-  _getNativeAdSource() {
+  /** Native ads use the app theme; hosted `iscustomeads` replaces only the button colours. */
+  _getCustomButtonColors() {
     const model = marketingPlugin.adModel;
-    const adUnitIds = {
-      admob: model?.isadmobad ? model.admobnativeAd : null,
-      admanager: model?.isadManger ? model.nativeAd : null,
-    };
-    const priority = model?.nativeAdPriority ?? ['admob', 'admanager'];
-    const network = priority.find((name) => adUnitIds[name]);
-    return network ? { network, adUnitId: adUnitIds[network] } : null;
+    if (!model?.iscustomeads) return {};
+    return { ctaBackgroundColor: model.customButtoncolor, ctaTextColor: model.customTextcolor };
   }
 
-  /** Qureka house ads are drawn by the plugin; true when remote config ranks them above `network`. */
-  _isQurekaRankedAbove(network) {
+  /** Qureka house ads are drawn by the plugin; true when they come before any Google network. */
+  _isQurekaFirst() {
     const model = marketingPlugin.adModel;
-    const priority = model?.nativeAdPriority ?? [];
-    const qurekaRank = priority.indexOf('qureka');
-    return Boolean(model?.isqurekaads) && qurekaRank !== -1 && qurekaRank < priority.indexOf(network);
-  }
-
-  _logNativeAdRevenue(source, paid) {
-    return firebaseAnalyticsService.logAdImpression({
-      format: 'native',
-      network: source.network,
-      adUnitId: source.adUnitId,
-      value: paid.value,
-      currency: paid.currencyCode,
-    });
-  }
-
-  /** Same remote-config request options the plugin uses for its own ads (it doesn't export them). */
-  _getAdRequestOptions() {
-    const model = marketingPlugin.adModel;
-    const keywords = (model?.adKeywords ?? []).filter(
-      (keyword) => typeof keyword === 'string' && keyword.trim().length > 0
-    );
-    return {
-      requestNonPersonalizedAdsOnly: model?.npaOnly === true,
-      ...(keywords.length > 0 && { keywords }),
-    };
+    if (!model?.isqurekaads) return false;
+    const isEnabled = { admob: model.isadmobad, admanager: model.isadManger, qureka: true };
+    const priority = model.nativeAdPriority ?? ['admob', 'admanager', 'qureka'];
+    return priority.find((network) => isEnabled[network]) === 'qureka';
   }
 
   async destroyBanner(_placementId) {
@@ -311,8 +289,7 @@ export class MarketingAdProvider extends BaseAdProvider {
       return null;
     }
 
-    const source = this._getNativeAdSource();
-    if (!source || this._isQurekaRankedAbove(source.network)) {
+    if (this._isQurekaFirst()) {
       return (
         <NativeAdComponent
           key={placementId}
@@ -323,20 +300,13 @@ export class MarketingAdProvider extends BaseAdProvider {
       );
     }
 
-    const model = marketingPlugin.adModel;
     return (
       <InlineNativeAd
         key={placementId}
-        adUnitId={source.adUnitId}
-        requestOptions={{
-          ...this._getAdRequestOptions(),
-          aspectRatio: NativeMediaAspectRatio.ANY,
-        }}
-        ctaBackgroundColor={model.iscustomeads ? model.customButtoncolor : undefined}
-        ctaTextColor={model.iscustomeads ? model.customTextcolor : undefined}
+        priorityList={marketingPlugin.adModel.nativeAdPriority}
+        {...this._getCustomButtonColors()}
         onAdLoaded={onAdLoaded}
         onAdFailed={onAdFailed}
-        onPaid={(paid) => this._logNativeAdRevenue(source, paid)}
       />
     );
   }
@@ -346,109 +316,48 @@ export class MarketingAdProvider extends BaseAdProvider {
   }
 
   // 3. INTERSTITIAL AD API
-  isInterstitialAvailable(_placementId) {
-    return Boolean(marketingPlugin.adModel?.isad && marketingPlugin.adModel?.isinterstitialenable);
+  isInterstitialAvailable(_placementId, { isBackPress = false } = {}) {
+    const model = marketingPlugin.adModel;
+    return Boolean(model?.isad && (isBackPress ? model.isBackAds : model.isinterstitialenable));
+  }
+
+  isBackPressAdEnabled() {
+    return this.isInterstitialAvailable(undefined, { isBackPress: true });
   }
 
   async loadInterstitial(_placementId) {
     return { success: this.isInterstitialAvailable(_placementId), provider: this.getType() };
   }
 
-  prepareInterstitial(placementId) {
-    if (!this.isInitialized || !this.isInterstitialAvailable(placementId)) return;
-    if (interstitialAdManager.isReady === true) return;
-    interstitialAdManager.preloadAds?.();
+  prepareInterstitial(_placementId) {
+    // The plugin checks the on/off flags and skips networks that are loading or loaded
+    if (!this.isInitialized || interstitialAdManager.isReady) return;
+    interstitialAdManager.preloadAds();
   }
 
   isInterstitialReady(_placementId) {
-    // Plugin versions without `isReady` can't tell; let the show attempt decide
-    if (typeof interstitialAdManager.isReady !== 'boolean') return true;
-    return interstitialAdManager.isReady;
+    return Boolean(interstitialAdManager.isReady);
   }
 
+  /** Shows the first loaded ad by `interstitialAdPriority`; resolves once it is closed. */
   async showInterstitial(placementId, _options = {}) {
+    let timeoutId;
     try {
       if (!this.isInitialized) {
         await this.initialize();
       }
 
-      // Capture the currently loaded ad instance BEFORE calling show.
-      // We need this reference to listen for the CLOSED event, since the plugin's
-      // showInterstitial() resolves immediately after ad.show() — it doesn't wait
-      // for the user to dismiss the ad. Without this, navigation.goBack() fires
-      // while the ad is still visible, causing it to disappear.
-      const activeAd = interstitialAdManager._admobInterstitial || interstitialAdManager._adManagerInterstitial;
+      const wasShown = await Promise.race([
+        // MIUI (Xiaomi) can leave the ad invisible unless it takes full window control
+        interstitialAdManager.showNow({ immersiveModeEnabled: true }),
+        new Promise((resolve) => {
+          timeoutId = setTimeout(() => resolve(true), AD_DISMISS_TIMEOUT_MS);
+        }),
+      ]);
 
-      // LoanPilot adDecisionEngine has already authorized this show.
-      // Pass a derived counter matching the plugin's adTime to ensure internal trigger conditions pass.
-      const targetCounter = marketingPlugin.adModel?.adTime ?? 2;
-
-      if (activeAd && activeAd.loaded) {
-        // Wrap in a Promise that only resolves when the ad is CLOSED (user dismissed it)
-        await new Promise((resolve) => {
-          const AD_DISMISS_TIMEOUT_MS = 120000; // 2 minute safety timeout
-
-          let settled = false;
-          const settle = () => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(safetyTimer);
-            resolve();
-          };
-
-          // Listen for the CLOSED event (user dismissed the ad)
-          const unsubscribeClosed = activeAd.addAdEventListener(
-            AdEventType.CLOSED,
-            () => {
-              unsubscribeClosed();
-              if (unsubscribeError) unsubscribeError();
-              settle();
-            }
-          );
-
-          // Listen for ERROR event (ad failed to render)
-          const unsubscribeError = activeAd.addAdEventListener(
-            AdEventType.ERROR,
-            () => {
-              if (unsubscribeClosed) unsubscribeClosed();
-              unsubscribeError();
-              settle();
-            }
-          );
-
-          // Safety timeout: don't block navigation forever if events don't fire
-          const safetyTimer = setTimeout(() => {
-            try { unsubscribeClosed(); } catch (_e) { /* ignore */ }
-            try { unsubscribeError(); } catch (_e) { /* ignore */ }
-            settle();
-          }, AD_DISMISS_TIMEOUT_MS);
-
-          // Show the ad directly with immersiveModeEnabled to fix rendering on
-          // Xiaomi/MIUI devices. MIUI's custom window manager can cause the ad's
-          // SurfaceView content to be invisible unless immersive mode forces the
-          // ad Activity to take full window control.
-          activeAd.show({ immersiveModeEnabled: true }).catch(() => {
-            settle();
-          });
-        });
-      } else if (typeof interstitialAdManager.isReady === 'boolean') {
-        // Nothing loaded yet: start loading so the next opportunity can show it
-        this.prepareInterstitial(placementId);
-        return {
-          status: AD_STATES.FAILED,
-          provider: this.getType(),
-          reason: 'NOT_READY',
-        };
-      } else {
-        // Older plugin: let it try its own fallbacks
-        await marketingPlugin.showInterstitial(targetCounter);
-      }
-
-      return {
-        status: AD_STATES.COMPLETED,
-        provider: this.getType(),
-        placementId,
-      };
+      return wasShown
+        ? { status: AD_STATES.COMPLETED, provider: this.getType(), placementId }
+        : { status: AD_STATES.FAILED, provider: this.getType(), reason: 'NOT_SHOWN' };
     } catch (error) {
       logger.warn('MarketingAdProvider showInterstitial error:', { error: error.message });
       return {
@@ -456,6 +365,8 @@ export class MarketingAdProvider extends BaseAdProvider {
         provider: this.getType(),
         reason: error.message || 'Interstitial show failed',
       };
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 

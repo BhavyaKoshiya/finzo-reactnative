@@ -1,19 +1,20 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import {
   NativeAdView,
   NativeAsset,
   NativeAssetType,
   NativeMediaView,
 } from 'react-native-google-mobile-ads';
-import { resolveAdBadge } from 'react-native-marketing-plugin';
+import AppText from '../common/AppText';
+import AdBadge from './AdBadge';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useNativeAd } from '../../hooks/useNativeAd';
 
 /**
  * Native ad with media, placed between content sections.
- * Same layout as react-native-marketing-plugin's NativeAdComponent, whose colours are fixed
- * for light mode; this one follows the app theme. Renders nothing until an ad loads.
+ * Looks like the app's own cards (AppCard, PrimaryButton) in light and dark mode, with the
+ * mandatory "Ad" label. Renders nothing until an ad loads.
  */
 export const InlineNativeAd = ({ ctaBackgroundColor, ctaTextColor, ...adRequest }) => {
   const { currentTheme } = useAppTheme();
@@ -21,98 +22,75 @@ export const InlineNativeAd = ({ ctaBackgroundColor, ctaTextColor, ...adRequest 
 
   if (!nativeAd) return null;
 
-  const badge = resolveAdBadge();
-
   return (
-    <NativeAdView
-      nativeAd={nativeAd}
-      style={[
-        styles.container,
-        { backgroundColor: currentTheme.background, borderColor: currentTheme.border },
-      ]}
-    >
-      <View style={styles.attributionRow}>
-        <View
-          style={[styles.badge, { backgroundColor: badge.backgroundColor }]}
-          accessible
-          accessibilityLabel={badge.text}
-        >
-          <Text style={[styles.badgeText, { color: badge.textColor }]}>{badge.text}</Text>
+    <NativeAdView nativeAd={nativeAd}>
+      {/* NativeAdView itself doesn't draw borders or rounded corners */}
+      <View
+        style={[
+          styles.container,
+          { backgroundColor: currentTheme.card, borderColor: currentTheme.cardBorder },
+        ]}
+      >
+        <View style={styles.attributionRow}>
+          <AdBadge />
+          {nativeAd.icon?.url ? (
+            <NativeAsset assetType={NativeAssetType.ICON}>
+              <Image source={{ uri: nativeAd.icon.url }} style={styles.icon} />
+            </NativeAsset>
+          ) : null}
+          {nativeAd.advertiser ? (
+            <NativeAsset assetType={NativeAssetType.ADVERTISER}>
+              <AppText numberOfLines={1} color={currentTheme.textSecondary} style={styles.advertiser}>
+                {nativeAd.advertiser}
+              </AppText>
+            </NativeAsset>
+          ) : null}
         </View>
-        {nativeAd.icon?.url ? (
-          <NativeAsset assetType={NativeAssetType.ICON}>
-            <Image source={{ uri: nativeAd.icon.url }} style={styles.icon} />
+
+        <NativeAsset assetType={NativeAssetType.HEADLINE}>
+          <AppText variant="cardTitle" numberOfLines={2} style={styles.headline}>
+            {nativeAd.headline}
+          </AppText>
+        </NativeAsset>
+
+        {nativeAd.body ? (
+          <NativeAsset assetType={NativeAssetType.BODY}>
+            <AppText variant="bodySmall" numberOfLines={2} style={styles.body}>
+              {nativeAd.body}
+            </AppText>
           </NativeAsset>
         ) : null}
-        {nativeAd.advertiser ? (
-          <NativeAsset assetType={NativeAssetType.ADVERTISER}>
-            <Text numberOfLines={1} style={[styles.advertiser, { color: currentTheme.textSecondary }]}>
-              {nativeAd.advertiser}
-            </Text>
+
+        <NativeMediaView style={styles.media} resizeMode="cover" />
+
+        {nativeAd.callToAction ? (
+          <NativeAsset assetType={NativeAssetType.CALL_TO_ACTION}>
+            {/* Must be a bare Text: on Android a View swallows the tap before the SDK sees it */}
+            <AppText
+              variant="button"
+              numberOfLines={1}
+              color={ctaTextColor || '#FFFFFF'}
+              style={[styles.cta, { backgroundColor: ctaBackgroundColor || currentTheme.primary }]}
+            >
+              {nativeAd.callToAction}
+            </AppText>
           </NativeAsset>
         ) : null}
       </View>
-
-      <NativeAsset assetType={NativeAssetType.HEADLINE}>
-        <Text numberOfLines={2} style={[styles.headline, { color: currentTheme.textPrimary }]}>
-          {nativeAd.headline}
-        </Text>
-      </NativeAsset>
-
-      {nativeAd.body ? (
-        <NativeAsset assetType={NativeAssetType.BODY}>
-          <Text numberOfLines={2} style={[styles.body, { color: currentTheme.textSecondary }]}>
-            {nativeAd.body}
-          </Text>
-        </NativeAsset>
-      ) : null}
-
-      <NativeMediaView style={styles.media} resizeMode="cover" />
-
-      {nativeAd.callToAction ? (
-        <NativeAsset assetType={NativeAssetType.CALL_TO_ACTION}>
-          {/* Must be a bare Text: on Android a View swallows the tap before the SDK sees it */}
-          <Text
-            style={[
-              styles.cta,
-              {
-                backgroundColor: ctaBackgroundColor || currentTheme.primary,
-                color: ctaTextColor || '#FFFFFF',
-              },
-            ]}
-          >
-            {nativeAd.callToAction}
-          </Text>
-        </NativeAsset>
-      ) : null}
     </NativeAdView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    overflow: 'hidden',
     borderWidth: 1,
-    borderRadius: 10,
-    alignSelf: 'center',
-    marginHorizontal: 16,
-    marginVertical: 12,
+    borderRadius: 16,
   },
   attributionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: 12,
     marginTop: 10,
-  },
-  badge: {
-    borderRadius: 3,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    marginRight: 6,
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '700',
   },
   icon: {
     width: 18,
@@ -123,37 +101,35 @@ const styles = StyleSheet.create({
   advertiser: {
     flexShrink: 1,
     fontSize: 12,
+    lineHeight: 16,
   },
   headline: {
-    fontSize: 16,
-    fontWeight: 'bold',
     marginHorizontal: 12,
     marginTop: 6,
     marginBottom: 4,
   },
   body: {
-    fontSize: 14,
     marginHorizontal: 12,
     marginBottom: 8,
   },
   media: {
-    width: 'auto',
+    // NativeMediaView takes the picture's own shape, so the width follows from the height
     height: 160,
+    maxWidth: '100%',
+    alignSelf: 'center',
     borderRadius: 8,
     marginHorizontal: 12,
     marginBottom: 8,
     overflow: 'hidden',
   },
   cta: {
-    borderRadius: 8,
-    paddingVertical: 10,
+    borderRadius: 12,
+    paddingVertical: 12,
     paddingHorizontal: 16,
     overflow: 'hidden',
     textAlign: 'center',
     marginHorizontal: 12,
     marginBottom: 12,
-    fontSize: 16,
-    fontWeight: '700',
   },
 });
 

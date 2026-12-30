@@ -5,85 +5,78 @@ import {
   NativeAsset,
   NativeAssetType,
 } from 'react-native-google-mobile-ads';
-import { resolveAdBadge } from 'react-native-marketing-plugin';
 import AppText from '../common/AppText';
+import AdBadge from './AdBadge';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useNativeAd } from '../../hooks/useNativeAd';
 
 /**
  * Native ad laid out as a slim, full-width banner strip.
- * The "Ad" label is mandatory (Google's native ads policy) and shares the app-wide
- * badge settings of react-native-marketing-plugin. Renders nothing until an ad loads.
+ * Follows the app theme and always shows the "Ad" label. Renders nothing until an ad loads.
  */
-export const NativeBannerAd = (adRequest) => {
+export const NativeBannerAd = ({ ctaBackgroundColor, ctaTextColor, ...adRequest }) => {
   const { currentTheme } = useAppTheme();
   const nativeAd = useNativeAd(adRequest);
 
   if (!nativeAd) return null;
 
-  const badge = resolveAdBadge();
-
   return (
-    <NativeAdView
-      nativeAd={nativeAd}
-      style={[
-        styles.container,
-        { backgroundColor: currentTheme.background, borderColor: currentTheme.border },
-      ]}
-    >
-      <View style={styles.row}>
-        {nativeAd.icon?.url ? (
-          <NativeAsset assetType={NativeAssetType.ICON}>
-            <Image source={{ uri: nativeAd.icon.url }} style={styles.icon} />
-          </NativeAsset>
-        ) : null}
+    <NativeAdView nativeAd={nativeAd} style={styles.adView}>
+      {/* NativeAdView itself doesn't draw borders or rounded corners */}
+      <View
+        style={[
+          styles.container,
+          { backgroundColor: currentTheme.card, borderColor: currentTheme.cardBorder },
+        ]}
+      >
+        <View style={styles.row}>
+          {nativeAd.icon?.url ? (
+            <NativeAsset assetType={NativeAssetType.ICON}>
+              <Image source={{ uri: nativeAd.icon.url }} style={styles.icon} />
+            </NativeAsset>
+          ) : null}
 
-        <View style={styles.textColumn}>
-          <View style={styles.attributionRow}>
-            <View
-              style={[styles.badge, { backgroundColor: badge.backgroundColor }]}
-              accessible
-              accessibilityLabel={badge.text}
-            >
-              <AppText color={badge.textColor} style={styles.badgeText}>
-                {badge.text}
-              </AppText>
+          <View style={styles.textColumn}>
+            <View style={styles.attributionRow}>
+              <AdBadge />
+              {nativeAd.advertiser ? (
+                <NativeAsset assetType={NativeAssetType.ADVERTISER}>
+                  <AppText numberOfLines={1} color={currentTheme.textSecondary} style={styles.advertiser}>
+                    {nativeAd.advertiser}
+                  </AppText>
+                </NativeAsset>
+              ) : null}
             </View>
-            {nativeAd.advertiser ? (
-              <NativeAsset assetType={NativeAssetType.ADVERTISER}>
-                <AppText numberOfLines={1} color={currentTheme.textSecondary} style={styles.advertiser}>
-                  {nativeAd.advertiser}
-                </AppText>
-              </NativeAsset>
-            ) : null}
+            <NativeAsset assetType={NativeAssetType.HEADLINE}>
+              <AppText numberOfLines={2} style={styles.headline}>
+                {nativeAd.headline}
+              </AppText>
+            </NativeAsset>
           </View>
-          <NativeAsset assetType={NativeAssetType.HEADLINE}>
-            <AppText numberOfLines={2} style={styles.headline}>
-              {nativeAd.headline}
-            </AppText>
-          </NativeAsset>
-        </View>
 
-        {nativeAd.callToAction ? (
-          <NativeAsset assetType={NativeAssetType.CALL_TO_ACTION}>
-            {/* Must be a bare Text: on Android a View swallows the tap before the SDK sees it */}
-            <AppText
-              numberOfLines={1}
-              color="#FFFFFF"
-              style={[styles.cta, { backgroundColor: currentTheme.primary }]}
-            >
-              {nativeAd.callToAction}
-            </AppText>
-          </NativeAsset>
-        ) : null}
+          {nativeAd.callToAction ? (
+            <NativeAsset assetType={NativeAssetType.CALL_TO_ACTION}>
+              {/* Must be a bare Text: on Android a View swallows the tap before the SDK sees it */}
+              <AppText
+                numberOfLines={1}
+                color={ctaTextColor || '#FFFFFF'}
+                style={[styles.cta, { backgroundColor: ctaBackgroundColor || currentTheme.primary }]}
+              >
+                {nativeAd.callToAction}
+              </AppText>
+            </NativeAsset>
+          ) : null}
+        </View>
       </View>
     </NativeAdView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  adView: {
     width: '100%',
+  },
+  container: {
     borderWidth: StyleSheet.hairlineWidth,
   },
   row: {
@@ -108,16 +101,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 2,
-  },
-  badge: {
-    borderRadius: 3,
-    paddingHorizontal: 5,
-    marginRight: 6,
-  },
-  badgeText: {
-    fontSize: 10,
-    lineHeight: 14,
-    fontWeight: '700',
   },
   advertiser: {
     flexShrink: 1,

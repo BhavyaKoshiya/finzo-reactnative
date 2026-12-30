@@ -1,23 +1,16 @@
 /**
  * MarketingAdProvider recovery when the remote ad configuration fails to load.
- * The plugin fetches its config only once, so the provider must re-fetch it.
+ * The provider starts the plugin a second time, which sets up every ad format.
  */
 
 import { MarketingAdProvider } from '../ads/marketingAdProvider';
-import {
-  marketingPlugin,
-  ConfigFetcher,
-  bannerAdManager,
-  interstitialAdManager,
-  rewardedAdManager,
-} from 'react-native-marketing-plugin';
+import { marketingPlugin } from 'react-native-marketing-plugin';
 
 jest.mock('react-native-marketing-plugin', () => ({
   marketingPlugin: {
     adModel: null,
     initialize: jest.fn().mockResolvedValue(false),
   },
-  ConfigFetcher: { fetchData: jest.fn() },
   BannerAdView: jest.fn().mockReturnValue(null),
   NativeAdComponent: jest.fn().mockReturnValue(null),
   bannerAdManager: { adModel: null, preloadAll: jest.fn() },
@@ -40,40 +33,36 @@ describe('MarketingAdProvider config recovery', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     marketingPlugin.adModel = null;
-    bannerAdManager.adModel = null;
-    interstitialAdManager.adModel = null;
-    rewardedAdManager.adModel = null;
   });
 
-  test('re-fetches the config when the plugin started without one', async () => {
-    ConfigFetcher.fetchData.mockResolvedValueOnce(remoteAdModel);
+  const failToFetch = async () => false;
+  const fetchConfig = async () => {
+    marketingPlugin.adModel = remoteAdModel;
+    return true;
+  };
+
+  test('starts the plugin again when it came up without a config', async () => {
+    marketingPlugin.initialize.mockImplementationOnce(failToFetch).mockImplementationOnce(fetchConfig);
     const provider = new MarketingAdProvider();
 
     await expect(provider.initialize()).resolves.toBe(true);
 
-    expect(ConfigFetcher.fetchData).toHaveBeenCalledWith(
-      'https://binarykode-technologies.web.app/adconfigs',
-      'com.loanpilot.app'
-    );
-    expect(marketingPlugin.adModel).toBe(remoteAdModel);
-    expect(bannerAdManager.adModel).toBe(remoteAdModel);
-    expect(interstitialAdManager.adModel).toBe(remoteAdModel);
-    expect(bannerAdManager.preloadAll).toHaveBeenCalled();
-    // Interstitials load shortly before they are due, not with the startup preload
-    expect(interstitialAdManager.preloadAds).not.toHaveBeenCalled();
-    expect(rewardedAdManager.preloadAds).toHaveBeenCalled();
+    expect(marketingPlugin.initialize).toHaveBeenCalledTimes(2);
     expect(provider.isBannerAvailable()).toBe(true);
   });
 
   test('reports failure and allows a later retry when the config is still unavailable', async () => {
-    ConfigFetcher.fetchData.mockResolvedValueOnce(null).mockResolvedValueOnce(remoteAdModel);
+    marketingPlugin.initialize
+      .mockImplementationOnce(failToFetch)
+      .mockImplementationOnce(failToFetch)
+      .mockImplementationOnce(fetchConfig);
     const provider = new MarketingAdProvider();
 
     await expect(provider.initialize()).resolves.toBe(false);
     expect(provider.isInitialized).toBe(false);
 
     await expect(provider.initialize()).resolves.toBe(true);
-    expect(ConfigFetcher.fetchData).toHaveBeenCalledTimes(2);
+    expect(marketingPlugin.initialize).toHaveBeenCalledTimes(3);
     expect(provider.isInitialized).toBe(true);
   });
 

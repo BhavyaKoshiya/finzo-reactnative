@@ -11,6 +11,7 @@ import { ROUTES } from '../navigation/routes';
  *
  * Features:
  * - Triggers interstitial ads on back transitions and waits for ad dismissal before completing navigation.
+ * - With the hosted `isBackAds` off, back leaves at once and counts as a normal screen change.
  * - Hardware Back Button Support: Automatically intercepts Android physical back press & gesture
  *   via BackHandler + useFocusEffect to show the interstitial ad before popping the screen.
  * - Double-tap protection: rapid repeated back presses cannot cause multiple interstitials
@@ -41,12 +42,15 @@ export const useInterstitialAd = ({
       isProcessingRef.current = true;
 
       try {
-        await adService.showInterstitial(placementId, { screen });
+        if (adService.isBackPressAdEnabled()) {
+          await adService.showInterstitial(placementId, { screen, isBackPress: true });
+          // This back press has had its opportunity; AppNavigator must not count it again
+          markNavigationCounted();
+        }
       } catch (_err) {
         // Fail-safe: Always ensure navigation succeeds even if ad fails or throws
-      } finally {
-        // This back press has had its opportunity; AppNavigator must not count it again
         markNavigationCounted();
+      } finally {
         if (typeof onDone === 'function') {
           onDone();
         } else if (typeof onCustomBack === 'function') {

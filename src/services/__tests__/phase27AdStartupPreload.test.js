@@ -226,6 +226,7 @@ describe('Phase 27: Ad Startup Initialization & Preloading QA', () => {
         enableAppOpenOnResume: false,
         requestConsent: true,
         deferInterstitialPreload: true,
+        deferNativePreload: true,
         onAdRevenue: expect.any(Function),
       });
 
@@ -261,7 +262,7 @@ describe('Phase 27: Ad Startup Initialization & Preloading QA', () => {
       await provider.preloadAds();
 
       // Ensure showInterstitial and showRewardAd were NEVER called automatically
-      expect(marketingPlugin.showInterstitial).not.toHaveBeenCalled();
+      expect(interstitialAdManager.showNow).not.toHaveBeenCalled();
       expect(marketingPlugin.showRewardAd).not.toHaveBeenCalled();
     });
 
@@ -291,7 +292,7 @@ describe('Phase 27: Ad Startup Initialization & Preloading QA', () => {
       expect(res1.status).toBe('FAILED');
       expect(res1.reason).toBe('THRESHOLD_NOT_MET');
       expect(interstitialFrequencyService.getCounter()).toBe(1);
-      expect(marketingPlugin.showInterstitial).not.toHaveBeenCalled();
+      expect(interstitialAdManager.showNow).not.toHaveBeenCalled();
 
       // Call 2 on eligible screen -> counter reaches 2 (adTime = 2), triggers show!
       const res2 = await adService.showInterstitial(AD_PLACEMENTS.CALCULATOR_INTERSTITIAL, {
@@ -303,7 +304,7 @@ describe('Phase 27: Ad Startup Initialization & Preloading QA', () => {
       });
 
       expect(res2.status).toBe('COMPLETED');
-      expect(marketingPlugin.showInterstitial).toHaveBeenCalled();
+      expect(interstitialAdManager.showNow).toHaveBeenCalled();
       expect(interstitialFrequencyService.getSessionCount()).toBe(1);
       expect(interstitialFrequencyService.getCounter()).toBe(0);
     });

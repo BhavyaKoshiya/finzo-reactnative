@@ -155,6 +155,16 @@ export class InterstitialFrequencyService {
   }
 
   /**
+   * Whether the next interstitial is due within `ahead` opportunities.
+   * @param {Object} options - { adTime, maxPerSession, ahead }
+   * @returns {boolean}
+   */
+  isInterstitialNear({ adTime, maxPerSession = DEFAULT_MAX_PER_SESSION, ahead }) {
+    if (this.sessionCount >= maxPerSession) return false;
+    return this.opportunityCounter >= normalizeAdTime(adTime) - ahead;
+  }
+
+  /**
    * Sets request lock status.
    * @param {boolean} showing
    */

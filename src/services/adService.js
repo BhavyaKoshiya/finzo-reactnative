@@ -120,6 +120,7 @@ class AdService {
             this.initPromise = null; // allow a later retry (e.g. after reconnecting)
           } else {
             this._notifyReady();
+            this._startPreloading();
           }
           return result;
         }
@@ -249,6 +250,76 @@ class AdService {
     } catch (err) {
       logger.warn('AdService.prepareInterstitial failed', { error: err?.message });
     }
+  }
+
+  /** After ads start: loads ahead whatever the remote ad config wants ready from the start. */
+  _startPreloading() {
+    try {
+      const config = realtimeConfigService.getConfig();
+      const request = { config, provider: this.getProvider(), ...this._getUserAdState() };
+
+      if (adDecisionEngine.canShowAd({ ...request, adType: 'native' }).allowed) {
+        request.provider.preloadNativeAds?.();
+      }
+      // Either kind may be on: before a back press, or on a screen change
+      const mayShowInterstitial = [false, true].some(
+        (isBackPress) => adDecisionEngine.canShowAd({ ...request, adType: 'interstitial', isBackPress }).allowed
+      );
+      if (mayShowInterstitial) this._prepareInterstitialIfNear();
+    } catch (err) {
+      logger.warn('AdService._startPreloading failed', { error: err?.message });
+    }
+  }
+
+  /** Loads an interstitial if the next one is at most `interstitialPreloadAhead` actions away. */
+  _prepareInterstitialIfNear(placementId, options = {}) {
+    const config = options.config || realtimeConfigService.getConfig();
+    const isNear = interstitialFrequencyService.isInterstitialNear({
+      adTime: options.adTime ?? this.getAdTime({ config }),
+      maxPerSession: config?.ads?.interstitial?.maxPerSession,
+      ahead: this.getInterstitialPrepareAhead(),
+    });
+    if (isNear) this.prepareInterstitial(placementId);
+  }
+
+  /** Whether the user is ad-free and online, from the store unless `options` says so. */
+  _getUserAdState(options = {}) {
+    let { isAdFree, isOnline } = options;
+    if (isAdFree === undefined || isOnline === undefined) {
+      try {
+        const { store } = require('../store');
+        const state = store?.getState?.();
+        if (state) {
+          if (isAdFree === undefined) {
+            const { selectIsAdFree } = require('../store/slices/rewardsSlice');
+            isAdFree = selectIsAdFree ? selectIsAdFree(state) : false;
+          }
+          if (isOnline === undefined) {
+            const { selectIsOnline } = require('../store/slices/connectivitySlice');
+            isOnline = selectIsOnline ? selectIsOnline(state) : (state.connectivity?.isOnline ?? true);
+          }
+        }
+      } catch (_err) {
+        // Redux store lookup fallback
+      }
+    }
+    return { isAdFree: isAdFree ?? false, isOnline: isOnline ?? true };
+  }
+
+  /** Whether an interstitial may show before a back press leaves the screen. */
+  isBackPressAdEnabled() {
+    const provider = this.getProvider();
+    return typeof provider.isBackPressAdEnabled === 'function' ? provider.isBackPressAdEnabled() : true;
+  }
+
+  /**
+   * How long a native ad slot waits for an ad: every price floor and network gets
+   * `perAdUnitMs`, up to `maxMs`.
+   */
+  getNativeAdTimeoutMs(perAdUnitMs, maxMs) {
+    const provider = this.getProvider();
+    const adUnits = typeof provider.getNativeAdUnitCount === 'function' ? provider.getNativeAdUnitCount() : 1;
+    return Math.min(maxMs, perAdUnitMs * adUnits);
   }
 
   /**
@@ -414,26 +485,7 @@ class AdService {
     const adTime = options.adTime ? normalizeAdTime(options.adTime) : this.getAdTime({ config });
     const maxPerSession = config?.ads?.interstitial?.maxPerSession;
 
-    let isAdFree = options.isAdFree;
-    let isOnline = options.isOnline;
-    if (isAdFree === undefined || isOnline === undefined) {
-      try {
-        const { store } = require('../store');
-        const state = store?.getState?.();
-        if (state) {
-          if (isAdFree === undefined) {
-            const { selectIsAdFree } = require('../store/slices/rewardsSlice');
-            isAdFree = selectIsAdFree ? selectIsAdFree(state) : false;
-          }
-          if (isOnline === undefined) {
-            const { selectIsOnline } = require('../store/slices/connectivitySlice');
-            isOnline = selectIsOnline ? selectIsOnline(state) : (state.connectivity?.isOnline ?? true);
-          }
-        }
-      } catch (_err) {
-        // Redux store lookup fallback
-      }
-    }
+    const { isAdFree, isOnline } = this._getUserAdState(options);
 
     // 1. Evaluate basic safety constraints (isOnline, isAdFree, protectedScreen, global enabled, placement enabled)
     // Pass frequencyStatus as allowing so canShowAd evaluates safety preconditions first
@@ -441,8 +493,9 @@ class AdService {
       adType: 'interstitial',
       placementId,
       screen: options.screen,
-      isOnline: isOnline !== undefined ? isOnline : true,
-      isAdFree: isAdFree !== undefined ? isAdFree : false,
+      isOnline,
+      isAdFree,
+      isBackPress: options.isBackPress,
       config,
       frequencyStatus: { canShow: true },
       provider: this.getProvider(),
@@ -470,11 +523,8 @@ class AdService {
 
     if (!oppResult.triggered) {
       // Load the interstitial a couple of opportunities early so it is ready when due
-      if (
-        oppResult.reason === 'THRESHOLD_NOT_MET' &&
-        oppResult.counter >= oppResult.target - this.getInterstitialPrepareAhead()
-      ) {
-        this.prepareInterstitial(placementId);
+      if (oppResult.reason === 'THRESHOLD_NOT_MET') {
+        this._prepareInterstitialIfNear(placementId, { config, adTime });
       }
       firebaseAnalyticsService.logInterstitialAdSuppressed({
         placementId,
@@ -522,6 +572,8 @@ class AdService {
           screen: options.screen,
         });
       } else {
+        // No network could show its ad: it stays due for the next opportunity
+        interstitialFrequencyService.deferDueInterstitial(oppResult.target);
         firebaseAnalyticsService.logInterstitialAdFailed({
           placementId,
           screen: options.screen,
@@ -544,6 +596,8 @@ class AdService {
     } finally {
       interstitialFrequencyService.setInterstitialShowing(false);
       adFrequencyService.setInterstitialShowing(false);
+      // With a small adTime the next one can already be near
+      this._prepareInterstitialIfNear(placementId, { config, adTime });
     }
   }
 

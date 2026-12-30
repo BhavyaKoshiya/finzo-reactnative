@@ -30,6 +30,7 @@ export const AD_DECISION_REASONS = {
  * @param {Object} [params.config]
  * @param {Object} [params.frequencyStatus] - { canShow }
  * @param {Object} [params.provider] - Active provider instance
+ * @param {boolean} [params.isBackPress] - The interstitial would show before a back press
  * @returns {{ allowed: boolean, reason: string }}
  */
 export const canShowAd = (params = {}) => {
@@ -42,6 +43,7 @@ export const canShowAd = (params = {}) => {
     config,
     frequencyStatus = {},
     provider,
+    isBackPress = false,
   } = params;
 
   // 0. INVALID CONFIGURATION CHECK
@@ -105,7 +107,7 @@ export const canShowAd = (params = {}) => {
     if (adType === 'native' && typeof provider.isNativeAvailable === 'function' && !provider.isNativeAvailable(placementId)) {
       return { allowed: false, reason: AD_DECISION_REASONS.ADS_DISABLED };
     }
-    if (adType === 'interstitial' && typeof provider.isInterstitialAvailable === 'function' && !provider.isInterstitialAvailable(placementId)) {
+    if (adType === 'interstitial' && typeof provider.isInterstitialAvailable === 'function' && !provider.isInterstitialAvailable(placementId, { isBackPress })) {
       return { allowed: false, reason: AD_DECISION_REASONS.ADS_DISABLED };
     }
     if (adType === 'rewarded' && typeof provider.isRewardedAvailable === 'function' && !provider.isRewardedAvailable(placementId)) {

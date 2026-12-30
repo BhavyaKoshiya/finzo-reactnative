@@ -14,7 +14,7 @@ import { AD_PROVIDER_TYPES, AD_STATES } from '../ads/adProviderTypes';
 import adDecisionEngine from '../ads/adDecisionEngine';
 import { AD_PLACEMENTS } from '../ads/adPlacementConstants';
 import { rewardedAdSessionManager } from '../ads/rewardedAdSessionManager';
-import { marketingPlugin } from 'react-native-marketing-plugin';
+import { interstitialAdManager, marketingPlugin } from 'react-native-marketing-plugin';
 
 // Mock react-native-marketing-plugin
 jest.mock('react-native-marketing-plugin', () => {
@@ -28,7 +28,6 @@ jest.mock('react-native-marketing-plugin', () => {
       adTime: 2,
     },
     initialize: jest.fn().mockResolvedValue(true),
-    showInterstitial: jest.fn().mockResolvedValue(undefined),
     showRewardAd: jest.fn().mockImplementation((cb) => {
       if (typeof cb === 'function') cb();
       return Promise.resolve();
@@ -42,9 +41,9 @@ jest.mock('react-native-marketing-plugin', () => {
     bannerAdManager: { preloadAll: jest.fn() },
     nativeAdManager: { preloadAll: jest.fn() },
     interstitialAdManager: {
-      _admobInterstitial: null,
-      _adManagerInterstitial: null,
+      isReady: true,
       preloadAds: jest.fn().mockResolvedValue(undefined),
+      showNow: jest.fn(() => Promise.resolve(true)),
     },
     rewardedAdManager: { preloadAds: jest.fn().mockResolvedValue(undefined) },
     MyAds: { nativeNormal: 'nativeNormal' },
@@ -109,6 +108,7 @@ describe('Phase 21 — Real Marketing Plugin Integration', () => {
       bundleId: 'com.loanpilot.app',
       enableAppOpenOnResume: false, // Must be strictly disabled
       deferInterstitialPreload: true,
+      deferNativePreload: true,
       requestConsent: true,
       onAdRevenue: expect.any(Function),
     });
@@ -125,17 +125,23 @@ describe('Phase 21 — Real Marketing Plugin Integration', () => {
   // ============================================================
   // 3. FAIL-SAFE INTERSTITIAL EXECUTION
   // ============================================================
-  test('6. showInterstitial passes derived counter matching adTime and handles success', async () => {
+  test('6. showInterstitial waits for the ad to close and reports success', async () => {
     const provider = new MarketingAdProvider();
     const result = await provider.showInterstitial('calculator_interstitial');
 
-    expect(marketingPlugin.showInterstitial).toHaveBeenCalledWith(2);
+    expect(interstitialAdManager.showNow).toHaveBeenCalledWith({ immersiveModeEnabled: true });
     expect(result.status).toBe(AD_STATES.COMPLETED);
     expect(result.placementId).toBe('calculator_interstitial');
   });
 
+  test('6b. an interstitial that no network could show is reported as failed', async () => {
+    interstitialAdManager.showNow.mockResolvedValueOnce(false);
+    const result = await new MarketingAdProvider().showInterstitial('calculator_interstitial');
+    expect(result).toMatchObject({ status: AD_STATES.FAILED, reason: 'NOT_SHOWN' });
+  });
+
   test('7. showInterstitial recovers fail-safely if marketing plugin throws', async () => {
-    marketingPlugin.showInterstitial.mockRejectedValueOnce(new Error('AdMob SDK timeout'));
+    interstitialAdManager.showNow.mockRejectedValueOnce(new Error('AdMob SDK timeout'));
 
     const provider = new MarketingAdProvider();
     const result = await provider.showInterstitial('calculator_interstitial');

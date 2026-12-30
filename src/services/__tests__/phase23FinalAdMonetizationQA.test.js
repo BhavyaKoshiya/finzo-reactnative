@@ -8,7 +8,7 @@ import { AD_DECISION_REASONS } from '../ads/adDecisionEngine';
 import { AD_PLACEMENTS } from '../ads/adPlacementConstants';
 import { AD_STATES, AD_PROVIDER_TYPES } from '../ads/adProviderTypes';
 import { rewardedAdSessionManager } from '../ads/rewardedAdSessionManager';
-import { marketingPlugin } from 'react-native-marketing-plugin';
+import { interstitialAdManager, marketingPlugin } from 'react-native-marketing-plugin';
 
 describe('Phase 23 — Final Ad Configuration & Monetization QA (Feature Freeze)', () => {
   beforeEach(() => {
@@ -123,11 +123,10 @@ describe('Phase 23 — Final Ad Configuration & Monetization QA (Feature Freeze)
       const res = await adService.showInterstitial(AD_PLACEMENTS.CALCULATOR_INTERSTITIAL, financialPayload);
       expect(res.status).toBe(AD_STATES.COMPLETED);
 
-      // Verify marketingPlugin was not called with financial data
-      expect(marketingPlugin.showInterstitial).toHaveBeenCalled();
-      const lastCallArgs = marketingPlugin.showInterstitial.mock.calls[0];
-      // Arg should only be the numeric counter or undefined
-      expect(typeof lastCallArgs[0]).toBe('number');
+      // Verify the plugin was not called with financial data, only with display options
+      expect(interstitialAdManager.showNow).toHaveBeenCalled();
+      const lastCallArgs = interstitialAdManager.showNow.mock.calls[0];
+      expect(lastCallArgs).toEqual([{ immersiveModeEnabled: true }]);
       expect(JSON.stringify(lastCallArgs)).not.toContain('loan-secret-123');
       expect(JSON.stringify(lastCallArgs)).not.toContain('1234567890');
       expect(JSON.stringify(lastCallArgs)).not.toContain('9999');

@@ -69,6 +69,17 @@ export class BaseAdProvider {
     return null;
   }
 
+  /** Loads native ads ahead of time, if the remote ad config asks for it. */
+  preloadNativeAds() {}
+
+  /**
+   * How many native ad units may be tried one after another for one slot.
+   * @returns {number}
+   */
+  getNativeAdUnitCount() {
+    return 1;
+  }
+
   // 1. BANNER AD API
   isBannerAvailable(_placementId) {
     return false;
@@ -96,8 +107,17 @@ export class BaseAdProvider {
   }
 
   // 3. INTERSTITIAL AD API
-  isInterstitialAvailable(_placementId) {
+  isInterstitialAvailable(_placementId, _options = {}) {
     return false;
+  }
+
+  /**
+   * Whether an interstitial may show before a back press leaves the screen. When false,
+   * the back press counts as a normal screen change instead.
+   * @returns {boolean}
+   */
+  isBackPressAdEnabled() {
+    return true;
   }
 
   async loadInterstitial(_placementId) {
