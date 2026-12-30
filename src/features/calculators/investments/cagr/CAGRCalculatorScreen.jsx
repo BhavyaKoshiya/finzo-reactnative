@@ -106,6 +106,7 @@ export const CAGRCalculatorScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       scrollViewRef={scrollViewRef}
       header={renderHeader()}

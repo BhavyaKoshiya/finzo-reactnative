@@ -178,6 +178,7 @@ export const LoanPrivateDetailsScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       header={
         <AppHeader
@@ -351,6 +352,8 @@ export const LoanPrivateDetailsScreen = ({ route, navigation }) => {
                 <AppText variant="bodyMedium">{collateralDescription || 'Not specified'}</AppText>
               </View>
             </AppCard>
+
+            <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_BANNER} adType="banner" />
 
             {/* Protected Credential Display */}
             {loadedSecret ? (

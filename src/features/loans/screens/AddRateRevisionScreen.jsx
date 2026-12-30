@@ -70,6 +70,7 @@ export const AddRateRevisionScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       header={
         <AppHeader
           title="Log Rate Revision"

@@ -431,11 +431,12 @@ describe('Phase 27: Ad Startup Initialization & Preloading QA', () => {
       );
     });
 
-    test('5.3. All 15 frozen ad placements are preserved exactly', () => {
+    test('5.3. All ad placements are preserved exactly', () => {
       expect(Object.keys(AD_PLACEMENTS)).toEqual([
         'HOME_BANNER',
         'HOME_NATIVE',
         'TAB_BOTTOM_BANNER',
+        'PAGE_BOTTOM_BANNER',
         'CALCULATOR_BANNER',
         'CALCULATOR_NATIVE',
         'CALCULATOR_INTERSTITIAL',
@@ -445,10 +446,12 @@ describe('Phase 27: Ad Startup Initialization & Preloading QA', () => {
         'LOAN_FORM_NATIVE',
         'LOAN_LIST_NATIVE',
         'LOAN_TOOLS_NATIVE',
+        'LOAN_TOOLS_BANNER',
         'PROFILE_BANNER',
         'PROFILE_NATIVE',
         'PROFILE_REWARDED',
         'PRIVACY_NATIVE',
+        'PRIVACY_BANNER',
         'REWARDS_BANNER',
         'REWARDS_NATIVE',
         'REWARDS_REWARDED',

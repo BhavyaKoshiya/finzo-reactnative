@@ -116,6 +116,7 @@ export const PercentageCalculatorScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       scrollViewRef={scrollViewRef}
       header={renderHeader()}

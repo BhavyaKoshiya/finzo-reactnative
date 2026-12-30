@@ -147,6 +147,7 @@ export const LoanGoalDetailsScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       header={
         <AppHeader
@@ -250,12 +251,17 @@ export const LoanGoalDetailsScreen = ({ route, navigation }) => {
             style={{ borderColor: currentTheme.error }}
           />
         </View>
+
+        <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" style={styles.lastAd} />
       </View>
     </ScreenContainer>
   );
 };
 
 const styles = StyleSheet.create({
+  lastAd: {
+    marginTop: 24,
+  },
   notFound: {
     alignItems: 'center',
     padding: 32,

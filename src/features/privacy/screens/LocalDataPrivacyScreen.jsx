@@ -17,6 +17,7 @@ export const LocalDataPrivacyScreen = ({ navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       header={
         <AppHeader

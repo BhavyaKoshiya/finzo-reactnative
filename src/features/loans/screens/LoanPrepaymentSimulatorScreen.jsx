@@ -146,6 +146,7 @@ export const LoanPrepaymentSimulatorScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       header={
         <AppHeader
@@ -409,6 +410,8 @@ export const LoanPrepaymentSimulatorScreen = ({ route, navigation }) => {
         </AppCard>
       )}
 
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_BANNER} adType="banner" />
+
       {/* Expandable "How this simulation works" */}
       <AppCard style={styles.howCard}>
         <TouchableOpacity
@@ -532,11 +535,16 @@ export const LoanPrepaymentSimulatorScreen = ({ route, navigation }) => {
           accessibilityLabel="Record this prepayment into loan payment history"
         />
       </View>
+
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" style={styles.lastAd} />
     </ScreenContainer>
   );
 };
 
 const styles = StyleSheet.create({
+  lastAd: {
+    marginTop: 24,
+  },
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 12,

@@ -149,6 +149,7 @@ export const LoanNotesScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       header={
         <AppHeader

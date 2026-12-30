@@ -116,6 +116,7 @@ export const LoanInsightsScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       header={renderHeader()}
       useSafeAreaTop={false}
@@ -407,6 +408,8 @@ export const LoanInsightsScreen = ({ route, navigation }) => {
         </View>
       </AppCard>
 
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_BANNER} adType="banner" />
+
       {/* 4. INTEREST OUTLOOK & BREAKDOWN */}
       <AppCard style={styles.card}>
         <View style={styles.cardTitleRow}>
@@ -554,6 +557,8 @@ export const LoanInsightsScreen = ({ route, navigation }) => {
           </View>
         )}
       </AppCard>
+
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_BANNER} adType="banner" />
 
       {/* 6. HOW LOANPILOT CALCULATES INSIGHTS (ACCORDION) */}
       <AppCard style={styles.assumptionsCard}>
@@ -802,11 +807,16 @@ export const LoanInsightsScreen = ({ route, navigation }) => {
           accessibilityLabel="Export Insights PDF"
         />
       </View>
+
+      <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_NATIVE} adType="native" style={styles.lastAd} />
     </ScreenContainer>
   );
 };
 
 const styles = StyleSheet.create({
+  lastAd: {
+    marginTop: 24,
+  },
   container: {
     paddingTop: 12,
     paddingBottom: 40,

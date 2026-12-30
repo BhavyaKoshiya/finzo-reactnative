@@ -57,6 +57,7 @@ export const LoanDashboardScreen = ({ navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       header={renderHeader()}
       useSafeAreaTop={false}
       useSafeAreaBottom={true}

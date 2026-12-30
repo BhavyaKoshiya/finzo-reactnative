@@ -4,6 +4,14 @@ import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import AppCard from '../../../../components/cards/AppCard';
 import AppText from '../../../../components/common/AppText';
 import AppIcon from '../../../../components/common/AppIcon';
+import AdPlacement from '../../../../components/ads/AdPlacement';
+import {
+  getInlineAdType,
+  hasInlineAdAfter,
+  MONTHLY_SCHEDULE,
+  YEARLY_SCHEDULE,
+} from '../../../../components/ads/inlineAdSlots';
+import { AD_PLACEMENTS } from '../../../../services/ads/adPlacementConstants';
 import AmortizationRow from './AmortizationRow';
 import { getYearlyAmortizationSummary } from '../utils/emiAdapters';
 import { useAppTheme } from '../../../../hooks/useAppTheme';
@@ -27,13 +35,29 @@ export const AmortizationSection = ({
 
   const displayData = viewMode === 'yearly' ? yearlySchedule : schedule;
 
-  const renderItem = ({ item, index }) => (
-    <AmortizationRow
-      item={item}
-      isYearly={viewMode === 'yearly'}
-      isLast={index === displayData.length - 1}
-    />
-  );
+  const adSpacing = viewMode === 'yearly' ? YEARLY_SCHEDULE : MONTHLY_SCHEDULE;
+
+  const renderItem = ({ item, index }) => {
+    const adType = getInlineAdType(index, adSpacing);
+    return (
+      <>
+        <AmortizationRow
+          item={item}
+          isYearly={viewMode === 'yearly'}
+          isLast={index === displayData.length - 1}
+        />
+        {hasInlineAdAfter(index, displayData.length, adSpacing) && (
+          <AdPlacement
+            screen="calculators"
+            placementId={
+              adType === 'banner' ? AD_PLACEMENTS.CALCULATOR_BANNER : AD_PLACEMENTS.CALCULATOR_NATIVE
+            }
+            adType={adType}
+          />
+        )}
+      </>
+    );
+  };
 
   const keyExtractor = (item) =>
     viewMode === 'yearly' ? `year-${item.year}` : `month-${item.month}`;

@@ -28,6 +28,7 @@ export const AddLoanScreen = ({ navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       header={renderHeader()}
       useSafeAreaTop={false}

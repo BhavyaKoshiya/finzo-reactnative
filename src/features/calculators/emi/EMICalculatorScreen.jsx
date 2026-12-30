@@ -114,6 +114,7 @@ export const EMICalculatorScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       scrollViewRef={scrollViewRef}
       header={renderHeader()}
@@ -193,6 +194,12 @@ export const EMICalculatorScreen = ({ route, navigation }) => {
               onToggleViewMode={setScheduleViewMode}
               onViewModeChange={setScheduleViewMode}
               style={styles.cardMargin}
+            />
+
+            <AdPlacement
+              screen="calculators"
+              placementId={AD_PLACEMENTS.CALCULATOR_NATIVE}
+              adType="native"
             />
           </CalculatorResultSection>
         </View>

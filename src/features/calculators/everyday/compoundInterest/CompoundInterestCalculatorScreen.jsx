@@ -114,6 +114,7 @@ export const CompoundInterestCalculatorScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       scrollViewRef={scrollViewRef}
       header={renderHeader()}

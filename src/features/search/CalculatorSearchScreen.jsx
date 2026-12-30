@@ -205,6 +205,7 @@ export const CalculatorSearchScreen = ({ navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       header={renderHeader()}
       paddingHorizontal={0}
       useSafeAreaTop={false}

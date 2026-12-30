@@ -222,6 +222,7 @@ export const LoanPayoffPlannerScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       header={
         <AppHeader
@@ -505,6 +506,8 @@ export const LoanPayoffPlannerScreen = ({ route, navigation }) => {
               </ScrollView>
             </AppCard>
           )}
+
+          <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_BANNER} adType="banner" />
 
           {/* Compact Schedule Preview */}
           <AppCard style={styles.scheduleCard}>

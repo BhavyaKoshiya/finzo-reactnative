@@ -49,6 +49,7 @@ export const LoanGoalsScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       header={
         <AppHeader
@@ -115,6 +116,7 @@ export const LoanGoalsScreen = ({ route, navigation }) => {
               onPress={() => navigation.navigate(ROUTES.LOAN_GOAL_DETAILS, { goalId: goal.id, loanId: loan.id })}
             />
           ))}
+          <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_BANNER} adType="banner" />
         </View>
       )}
     </ScreenContainer>

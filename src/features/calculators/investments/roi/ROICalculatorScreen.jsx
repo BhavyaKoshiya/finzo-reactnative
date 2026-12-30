@@ -101,6 +101,7 @@ export const ROICalculatorScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       scrollViewRef={scrollViewRef}
       header={renderHeader()}

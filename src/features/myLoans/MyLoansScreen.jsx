@@ -16,6 +16,7 @@ import { formatCurrencyCompact } from '../../utils/financeFormatters';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { ROUTES } from '../../navigation/routes';
 import AdPlacement from '../../components/ads/AdPlacement';
+import { hasInlineAdAfter } from '../../components/ads/inlineAdSlots';
 import { AD_PLACEMENTS } from '../../services/ads/adPlacementConstants';
 import { getCalculatorById } from '../../calculators';
 
@@ -315,13 +316,22 @@ export const MyLoansScreen = ({ route, navigation }) => {
               </View>
             ) : null
           }
-          renderItem={({ item }) => (
-            <LoanProfileCard
-              profile={item}
-              onPress={() =>
-                navigation.navigate(ROUTES.LOAN_DETAILS, { loanId: item.id })
-              }
-            />
+          renderItem={({ item, index }) => (
+            <>
+              <LoanProfileCard
+                profile={item}
+                onPress={() =>
+                  navigation.navigate(ROUTES.LOAN_DETAILS, { loanId: item.id })
+                }
+              />
+              {hasInlineAdAfter(index, activeLoans.length) && (
+                <AdPlacement
+                  screen="myLoans"
+                  placementId={AD_PLACEMENTS.LOAN_LIST_NATIVE}
+                  adType="native"
+                />
+              )}
+            </>
           )}
           ListFooterComponent={
             activeCount > 0 ? (
@@ -479,7 +489,7 @@ export const MyLoansScreen = ({ route, navigation }) => {
                     onShare={handleShareSavedItem}
                     onPdf={handlePdfSavedItem}
                   />
-                  {index === 0 && (
+                  {(index === 0 || hasInlineAdAfter(index - 1, filteredSavedItems.length - 1)) && (
                     <AdPlacement
                       screen="myLoans"
                       placementId={AD_PLACEMENTS.HOME_NATIVE}

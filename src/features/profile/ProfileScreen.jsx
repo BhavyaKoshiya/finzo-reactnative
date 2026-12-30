@@ -377,6 +377,8 @@ export const ProfileScreen = ({ navigation }) => {
         </AppCard>
       </ProfileSection>
 
+      <AdPlacement screen="profile" placementId={AD_PLACEMENTS.PROFILE_NATIVE} adType="native" />
+
       {/* 4. Data & Privacy Section */}
       <ProfileSection title="Data & Privacy">
         <ProfileRow
@@ -406,6 +408,8 @@ export const ProfileScreen = ({ navigation }) => {
           />
         )}
       </ProfileSection>
+
+      <AdPlacement screen="profile" placementId={AD_PLACEMENTS.PROFILE_BANNER} adType="banner" />
 
       {/* 5. About LoanPilot Section */}
       <ProfileSection title="About LoanPilot" isLast={!__DEV__}>

@@ -58,6 +58,7 @@ export const PrivacyPolicyScreen = ({ navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       header={
         <AppHeader
@@ -298,6 +299,8 @@ export const PrivacyPolicyScreen = ({ navigation }) => {
           </AppText>
         </AppCard>
 
+        <AdPlacement screen="profile" placementId={AD_PLACEMENTS.PRIVACY_BANNER} adType="banner" />
+
         {/* 5. Application Configuration */}
         <AppCard style={styles.sectionCard}>
           <View style={styles.cardHeaderWithIcon}>
@@ -519,6 +522,8 @@ export const PrivacyPolicyScreen = ({ navigation }) => {
             </AppText>
           </View>
         </AppCard>
+
+        <AdPlacement screen="profile" placementId={AD_PLACEMENTS.PRIVACY_BANNER} adType="banner" />
 
         {/* 10. Internet Connection */}
         <AppCard style={styles.sectionCard}>
@@ -747,6 +752,8 @@ export const PrivacyPolicyScreen = ({ navigation }) => {
             </AppText>
           </View>
         </AppCard>
+
+        <AdPlacement screen="profile" placementId={AD_PLACEMENTS.PRIVACY_BANNER} adType="banner" />
 
         {/* 16. Your Privacy Choices */}
         <AppCard style={styles.sectionCard}>
@@ -1036,6 +1043,8 @@ export const PrivacyPolicyScreen = ({ navigation }) => {
             </View>
           </View>
         </AppCard>
+
+        <AdPlacement screen="profile" placementId={AD_PLACEMENTS.PRIVACY_NATIVE} adType="native" />
 
         {/* View Full Privacy Policy Online CTA */}
         <PrimaryButton

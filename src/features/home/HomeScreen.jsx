@@ -324,6 +324,8 @@ export const HomeScreen = ({ navigation }) => {
         ))}
       </View>
 
+      <AdPlacement screen="home" placementId={AD_PLACEMENTS.HOME_NATIVE} adType="native" />
+
       {/* Categories Section */}
       <View style={styles.lastSection}>
         <AppText variant="sectionTitle" style={styles.sectionTitle}>

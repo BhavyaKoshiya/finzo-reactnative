@@ -28,6 +28,7 @@ import { realtimeConfigService } from '../../config/realtimeConfigService';
 import { selectEnabledRewards, selectFeatureFlags } from '../../config/realtimeConfigSelectors';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import AdPlacement from '../../components/ads/AdPlacement';
+import { hasInlineAdAfter } from '../../components/ads/inlineAdSlots';
 import { AD_PLACEMENTS } from '../../services/ads/adPlacementConstants';
 
 export const RewardsScreen = ({ navigation }) => {
@@ -100,6 +101,7 @@ export const RewardsScreen = ({ navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       header={renderHeader()}
       paddingHorizontal={0}
       useSafeAreaTop={false}
@@ -229,7 +231,18 @@ export const RewardsScreen = ({ navigation }) => {
             </AppText>
           </View>
         }
-        renderItem={({ item }) => <RewardHistoryItem item={item} />}
+        renderItem={({ item, index }) => (
+          <>
+            <RewardHistoryItem item={item} />
+            {hasInlineAdAfter(index, rewardHistory.length) && (
+              <AdPlacement
+                screen="rewards"
+                placementId={AD_PLACEMENTS.REWARDS_BANNER}
+                adType="banner"
+              />
+            )}
+          </>
+        )}
         ListEmptyComponent={
           <View style={styles.emptyWrapper}>
             <EmptyState

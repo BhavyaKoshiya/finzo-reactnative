@@ -9,7 +9,13 @@ import rootReducer from '../../../store/rootReducer';
 import * as loanScreens from '..';
 import { LocalDataPrivacyScreen } from '../../privacy/screens/LocalDataPrivacyScreen';
 import { PrivacyPolicyScreen } from '../../privacy/screens/PrivacyPolicyScreen';
-import { hasInlineAdAfter } from '../../../components/ads/inlineAdSlots';
+import {
+  getInlineAdType,
+  hasInlineAdAfter,
+  MONTHLY_SCHEDULE,
+  YEARLY_SCHEDULE,
+} from '../../../components/ads/inlineAdSlots';
+import { AD_PLACEMENTS } from '../../../services/ads/adPlacementConstants';
 import { isAdAllowedForPlacement } from '../../../config/realtimeConfigSelectors';
 import { DEFAULT_REALTIME_CONFIG } from '../../../config/realtimeConfigDefaults';
 
@@ -116,27 +122,30 @@ const renderAds = async (Screen) => {
   return ads;
 };
 
-describe('Native ads on loan and privacy screens', () => {
+const isBottomStrip = ({ placementId }) => placementId === AD_PLACEMENTS.PAGE_BOTTOM_BANNER;
+
+describe('Ads on loan and privacy screens', () => {
   test.each([
     ['AddLoanScreen', 3],
     ['EditLoanScreen', 3],
-    ['LoanDetailsScreen', 3],
-    ['LoanInsightsScreen', 3],
-    ['LoanPrepaymentSimulatorScreen', 3],
-    ['LoanPayoffPlannerScreen', 3],
+    ['LoanDetailsScreen', 5],
+    ['LoanInsightsScreen', 6],
+    ['LoanPrepaymentSimulatorScreen', 5],
+    ['LoanPayoffPlannerScreen', 4],
     ['AddPaymentScreen', 2],
     ['EditPaymentScreen', 2],
     ['AddRateRevisionScreen', 2],
     ['EditRateRevisionScreen', 2],
-    ['LoanPrivateDetailsScreen', 2],
-    ['LoanGoalDetailsScreen', 1],
+    ['LoanPrivateDetailsScreen', 3],
+    ['LoanGoalDetailsScreen', 2],
     ['LoanGoalsScreen', 1],
     ['LoanNotesScreen', 1],
     ['LoanRateRevisionsScreen', 1],
     ['LoanDashboardScreen', 1],
-  ])('%s has %i', async (name, count) => {
+  ])('%s has %i in the page and one fixed below it', async (name, count) => {
     const ads = await renderAds(loanScreens[name]);
-    expect(ads).toHaveLength(count);
+    expect(ads).toHaveLength(count + 1);
+    expect(ads.filter(isBottomStrip)).toHaveLength(1);
     ads.forEach(({ screen, adType, placementId }) => {
       expect(placementId).toBeTruthy();
       expect(isAdAllowedForPlacement(DEFAULT_REALTIME_CONFIG, screen, adType)).toBe(true);
@@ -148,14 +157,23 @@ describe('Native ads on loan and privacy screens', () => {
   });
 
   test('privacy screens', async () => {
-    expect(await renderAds(LocalDataPrivacyScreen)).toHaveLength(2);
-    expect(await renderAds(PrivacyPolicyScreen)).toHaveLength(4);
+    expect(await renderAds(LocalDataPrivacyScreen)).toHaveLength(3);
+    expect(await renderAds(PrivacyPolicyScreen)).toHaveLength(9);
   });
 
   test('inline list slots grow with the list and never follow the last item', () => {
     const slots = (count) => Array.from({ length: count }, (_, i) => i).filter((i) => hasInlineAdAfter(i, count));
     expect(slots(3)).toEqual([]);
     expect(slots(4)).toEqual([2]);
-    expect(slots(25)).toEqual([2, 10, 18]);
+    expect(slots(14)).toEqual([2, 7, 12]);
+  });
+
+  test('the payment schedule has an ad after every year, in alternating layouts', () => {
+    const slots = (count, spacing) =>
+      Array.from({ length: count }, (_, i) => i).filter((i) => hasInlineAdAfter(i, count, spacing));
+    expect(slots(12, MONTHLY_SCHEDULE)).toEqual([]);
+    expect(slots(48, MONTHLY_SCHEDULE)).toEqual([11, 23, 35]);
+    expect(slots(20, YEARLY_SCHEDULE)).toEqual([5, 11, 17]);
+    expect([11, 23, 35].map((i) => getInlineAdType(i, MONTHLY_SCHEDULE))).toEqual(['banner', 'native', 'banner']);
   });
 });

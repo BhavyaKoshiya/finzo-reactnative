@@ -92,6 +92,7 @@ export const LoanPaymentHistoryScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       header={renderHeader()}
       useSafeAreaTop={false}
       useSafeAreaBottom={true}

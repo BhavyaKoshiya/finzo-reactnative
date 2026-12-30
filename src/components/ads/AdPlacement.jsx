@@ -5,6 +5,7 @@ import { selectIsAdFree } from '../../store/slices/rewardsSlice';
 import { selectIsOnline } from '../../store/slices/connectivitySlice';
 import { realtimeConfigService } from '../../config/realtimeConfigService';
 import adService from '../../services/adService';
+import { useNearViewport } from '../../hooks/useNearViewport';
 import firebaseAnalyticsService from '../../services/firebaseAnalyticsService';
 import SimulatedBannerAd from './SimulatedBannerAd';
 import SimulatedNativeAd from './SimulatedNativeAd';
@@ -41,6 +42,7 @@ export const AdPlacement = ({
   const [nativeAdLoaded, setNativeAdLoaded] = useState(false);
   const [adsReadyTick, setAdsReadyTick] = useState(0);
   const nativeTimeoutRef = useRef(null);
+  const { slotRef, isNear, check: checkIsNear } = useNearViewport();
 
   // Ads can finish starting after this slot is on screen (e.g. the user spent a while on
   // the consent form): redraw then, instead of staying empty until something else does.
@@ -55,7 +57,7 @@ export const AdPlacement = ({
   // Safety timeout for native ads: collapse if ad never loads or fails
   useEffect(() => {
     // Only time the load once ads have started; before that nothing is being loaded
-    if (adType !== 'native' || adFailed || nativeAdLoaded || !providerReady) {
+    if (adType !== 'native' || adFailed || nativeAdLoaded || !providerReady || !isNear) {
       return;
     }
 
@@ -77,7 +79,7 @@ export const AdPlacement = ({
         nativeTimeoutRef.current = null;
       }
     };
-  }, [adType, adFailed, nativeAdLoaded, providerReady, adsReadyTick, placementId, screen]);
+  }, [adType, adFailed, nativeAdLoaded, providerReady, isNear, adsReadyTick, placementId, screen]);
 
   // Stable callbacks for native ad events
   const handleNativeAdLoaded = useCallback(() => {
@@ -131,6 +133,11 @@ export const AdPlacement = ({
       firebaseAnalyticsService.logNativeAdSuppressed({ placementId, screen, reason: decision.reason });
     }
     return null;
+  }
+
+  // Request the ad only when the user is about to reach it: unseen ads lower the show rate
+  if (!isNear) {
+    return <View ref={slotRef} onLayout={checkIsNear} collapsable={false} style={styles.waitingSlot} />;
   }
 
   const provider = adService.getProvider();
@@ -229,6 +236,10 @@ export const AdPlacement = ({
 };
 
 const styles = StyleSheet.create({
+  waitingSlot: {
+    width: '100%',
+    height: 0,
+  },
   bannerContainer: {
     marginVertical: 16,
     alignItems: 'center',

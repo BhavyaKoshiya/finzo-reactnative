@@ -88,6 +88,7 @@ export const EditRateRevisionScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       header={
         <AppHeader
           title="Edit Rate Revision"

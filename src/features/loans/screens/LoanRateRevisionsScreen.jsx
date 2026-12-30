@@ -169,6 +169,7 @@ export const LoanRateRevisionsScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       header={
         <AppHeader
           title="Rate Revisions"

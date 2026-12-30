@@ -1,4 +1,4 @@
-import React, { forwardRef } from 'react';
+import React, { forwardRef, useState } from 'react';
 import {
   View,
   ScrollView,
@@ -8,6 +8,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../hooks/useAppTheme';
+import { ScrollSignalContext, createScrollSignal } from '../../hooks/useNearViewport';
+import BottomAdStrip from '../ads/BottomAdStrip';
 
 export const ScreenContainer = forwardRef(({
   children,
@@ -21,10 +23,14 @@ export const ScreenContainer = forwardRef(({
   useSafeAreaTop = true,
   useSafeAreaBottom = true,
   scrollViewRef,
+  /** Shows a slim ad under the page; for pages outside the tabs, which have their own */
+  bottomAd = false,
   ...otherProps
 }, ref) => {
   const insets = useSafeAreaInsets();
   const { currentTheme } = useAppTheme();
+  const [scrollSignal] = useState(createScrollSignal);
+  const [isBottomAdVisible, setIsBottomAdVisible] = useState(false);
 
   const containerBg = backgroundColor || currentTheme.background;
   const targetScrollRef = ref || scrollViewRef;
@@ -37,7 +43,8 @@ export const ScreenContainer = forwardRef(({
 
   const safeAreaInsetsStyle = {
     paddingTop: header ? 0 : useSafeAreaTop ? insets.top : 0,
-    paddingBottom: useSafeAreaBottom ? insets.bottom : 0,
+    // The ad strip sits above the system bar itself
+    paddingBottom: useSafeAreaBottom && !isBottomAdVisible ? insets.bottom : 0,
     paddingLeft: insets.left,
     paddingRight: insets.right,
   };
@@ -67,8 +74,13 @@ export const ScreenContainer = forwardRef(({
             contentContainerStyle={contentStyle}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
+            onScroll={scrollSignal.notify}
+            onContentSizeChange={scrollSignal.notify}
+            scrollEventThrottle={100}
           >
-            {children}
+            <ScrollSignalContext.Provider value={scrollSignal}>
+              {children}
+            </ScrollSignalContext.Provider>
           </ScrollView>
         ) : (
           <View style={[styles.staticContainer, contentStyle]}>
@@ -76,6 +88,10 @@ export const ScreenContainer = forwardRef(({
           </View>
         )}
       </View>
+
+      {bottomAd && (
+        <BottomAdStrip bottomInset={insets.bottom} onVisibleChange={setIsBottomAdVisible} />
+      )}
     </KeyboardAvoidingView>
   );
 });

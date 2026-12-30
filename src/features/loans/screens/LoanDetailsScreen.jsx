@@ -171,6 +171,7 @@ export const LoanDetailsScreen = ({ route, navigation }) => {
 
   return (
     <ScreenContainer
+      bottomAd
       scrollable
       header={
         <AppHeader
@@ -463,6 +464,8 @@ export const LoanDetailsScreen = ({ route, navigation }) => {
           )}
         </AppCard>
 
+        <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_TOOLS_BANNER} adType="banner" />
+
         {/* 8. RATE REVISION PREVIEW CARD */}
         <RateRevisionPreviewCard
           loan={rawProfile}
@@ -482,6 +485,8 @@ export const LoanDetailsScreen = ({ route, navigation }) => {
           privateDetails={privateDetails}
           onViewPrivateDetails={() => navigation.navigate(ROUTES.LOAN_PRIVATE_DETAILS, { loanId: profile.id })}
         />
+
+        <AdPlacement screen="loanDetails" placementId={AD_PLACEMENTS.LOAN_DETAILS_NATIVE} adType="native" />
 
         {/* 10. HOW LOANPILOT CALCULATES THIS */}
         <AppCard style={styles.assumptionsCard}>
