@@ -3,7 +3,8 @@ import { ConfigFetcher } from 'react-native-marketing-plugin';
 import { enableTestAds } from '../ads/testAdUnits';
 
 jest.mock('react-native-google-mobile-ads', () => ({
-  TestIds: jest.requireActual('react-native-google-mobile-ads/src/TestIds').TestIds,
+  // By file path: the package's `exports` doesn't expose this file
+  TestIds: jest.requireActual('../../../node_modules/react-native-google-mobile-ads/src/TestIds').TestIds,
 }));
 jest.mock('react-native-marketing-plugin', () => ({ ConfigFetcher: { fetchData: jest.fn() } }));
 

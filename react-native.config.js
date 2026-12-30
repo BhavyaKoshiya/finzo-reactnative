@@ -1,6 +1,6 @@
-// newArchEnabled=false in android/gradle.properties stops react-native-fast-shadow
-// from running codegen, so its generated JNI folder never exists. Exclude it from
-// C++ autolinking; RN's legacy view-manager interop renders ShadowedView instead.
+// Leaves react-native-fast-shadow out of C++ autolinking; RN's legacy view-manager interop
+// renders ShadowedView instead. Added when newArchEnabled=false meant its JNI folder was never
+// generated. The folder exists with newArchEnabled=true, but autolinking it is untested.
 module.exports = {
   dependencies: {
     'react-native-fast-shadow': {

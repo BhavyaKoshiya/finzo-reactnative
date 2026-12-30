@@ -65,7 +65,7 @@ This document outlines the complete submission requirements for **LoanPilot** (`
 | **Compile SDK** | `36` (Android 16) | **PASSED** | `android/build.gradle` line 5 |
 | **Target SDK** | `36` (Android 16) | **PASSED** | `android/build.gradle` line 6 |
 | **Min SDK** | `24` (Android 7.0) | **PASSED** | `android/build.gradle` line 4 |
-| **Architecture** | React Native 0.83.10 + New Arch (Fabric/TurboModules) | **PASSED** | `gradle.properties` line 35 |
+| **Architecture** | React Native 0.89.1 + New Arch (Fabric/TurboModules) | **PASSED** | `gradle.properties` line 35 |
 | **JS Engine** | Hermes Enabled | **PASSED** | `gradle.properties` line 39 |
 | **Release Artifact** | Android App Bundle (`.aab`) | **PASSED** | `app-release.aab` generated successfully |
 | **Permissions** | Minimal (`INTERNET`, `POST_NOTIFICATIONS`) | **PASSED** | `AndroidManifest.xml` lines 2-3 |
@@ -91,7 +91,7 @@ This document outlines the complete submission requirements for **LoanPilot** (`
 
 1. **Internal Testing Track**:
    - Upload `android/app/build/outputs/bundle/release/app-release.aab`.
-   - Add internal testers to verify installation on physical Android devices across API 24 to API 36.
+   - Add internal testers to verify installation on physical Android devices across API 24 to API 37.
 2. **Production Track**:
    - Create new release in Production track.
    - Attach Release Notes.

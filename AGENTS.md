@@ -8,7 +8,7 @@ This document outlines the mandatory engineering standards, boundaries, state po
 - **Application Name**: LoanPilot
 - **Android Package & Namespace**: `com.loanpilot.app`
 - **iOS Bundle Identifier**: `com.loanpilot.app`
-- **React Native Version**: `0.83.10` (Locked - do not upgrade or downgrade)
+- **React Native Version**: `0.89.1` (Locked - do not upgrade or downgrade)
 - **Primary Market**: India (`en-IN`)
 - **Primary Currency**: INR (₹)
 - **Icons Library**: `lucide-react-native`
@@ -29,7 +29,7 @@ LoanPilot is an offline-first financial calculator and planning utility. It prov
 ---
 
 ## 3. TECHNOLOGY STACK POLICY
-- **Framework**: Standard React Native `0.83.10` (Bare / Native CLI project).
+- **Framework**: Standard React Native `0.89.1` (Bare / Native CLI project).
 - **Prohibited**: Do NOT introduce Expo, Expo Router, MobX, Zustand, Recoil, Jotai, Redux Saga, or Redux Observable.
 - **State Management**: Redux Toolkit + React Redux + `redux-persist` + `@react-native-async-storage/async-storage`.
 - **Styling & UI**: React Native Reanimated, React Native SVG, `lucide-react-native`, React Native Safe Area Context.

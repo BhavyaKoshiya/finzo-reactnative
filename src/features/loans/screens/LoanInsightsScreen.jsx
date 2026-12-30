@@ -128,7 +128,7 @@ export const LoanInsightsScreen = ({ route, navigation }) => {
           colors={isDark ? ['#0F172A', '#1E3A8A'] : ['#1D4ED8', '#2563EB']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
         <View style={styles.heroContent}>
           <View style={styles.heroTopRow}>

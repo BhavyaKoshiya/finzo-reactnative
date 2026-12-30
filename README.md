@@ -82,4 +82,4 @@ npm run ios
 
 - **Android Package & Namespace**: `com.loanpilot.app`
 - **iOS Bundle Identifier**: `com.loanpilot.app`
-- **React Native Version**: `0.83.10`
+- **React Native Version**: `0.89.1`
